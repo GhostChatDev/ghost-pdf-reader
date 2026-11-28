@@ -29,3 +29,9 @@ test('service worker and manifest use relative paths', () => {
   assert.ok(!manifest.start_url.startsWith('/') && !manifest.scope.startsWith('/'));
   for (const icon of manifest.icons) assert.ok(!icon.src.startsWith('/'), icon.src);
 });
+
+test('GitHub Pages publishes the built dist folder, not the raw source', () => {
+  const workflow = read('.github/workflows/deploy-pages.yml');
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /path:\s*dist/);
+});
