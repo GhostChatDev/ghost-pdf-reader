@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
+import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 
-export default function PdfViewer({ document, page, zoom, query, onText }: {
-  document: ReaderDocument; page: number; zoom: number; query: string; onText: (text: string) => void;
+function hasText(item: TextContent['items'][number]): item is PdfTextItem {
+  return 'str' in item && Boolean(item.str.trim());
+}
+
+type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
+
+export default function PdfViewer({ document, page, zoom, onText, selected, onSelect }: {
+  document: ReaderDocument; page: number; zoom: number; onText: (text: string) => void;
+  selected: string; onSelect: (text: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(true);
+  const [items, setItems] = useState<TextItem[]>([]);
+  const [pageWidth, setPageWidth] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -16,10 +28,19 @@ export default function PdfViewer({ document, page, zoom, query, onText }: {
       setRendering(true); setError('');
       try {
         const pdfPage = await document.pdf.getPage(page);
-        const content = await pdfPage.getTextContent();
+        const content: TextContent = await pdfPage.getTextContent();
         if (!active) return;
-        onText(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
+        const textItems = content.items.filter(hasText);
+        onText(textItems.map((item) => item.str).join(' '));
+        const baseViewport = pdfPage.getViewport({ scale: 1 });
+        setItems(textItems.map((item) => {
+          const transform = item.transform ?? [1, 0, 0, 1, 0, 0];
+          const x = transform[4]; const y = transform[5];
+          const left = baseViewport.convertToViewportRectangle([x, y, x + (item.width ?? 0), y + (item.height ?? 10)]);
+          return { text: item.str, left: Math.min(left[0], left[2]), top: Math.min(left[1], left[3]) - 2, width: Math.abs(left[2] - left[0]), height: Math.abs(left[3] - left[1]) + 4, fontSize: Math.max(8, Math.hypot(transform[2], transform[3])) };
+        }));
         const viewport = pdfPage.getViewport({ scale: zoom });
+        setPageWidth(viewport.width); setPageHeight(viewport.height);
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Your browser could not open the PDF canvas.');
@@ -34,13 +55,18 @@ export default function PdfViewer({ document, page, zoom, query, onText }: {
         if (active && (reason as Error).name !== 'RenderingCancelledException') setError('This page could not be displayed. Try another page or reopen the file.');
       } finally { if (active) setRendering(false); }
     }
-    render();
+    void render();
     return () => { active = false; task?.cancel(); };
   }, [document, page, zoom, onText]);
 
   return <div className="pdf-stage">
-    {rendering && <div className="loading-note" role="status">Drawing page {page}…</div>}
-    {error ? <div className="inline-error" role="alert">{error}</div> : <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />}
-    {!query && <p className="page-filter-hint">Use search to see only matching page text.</p>}
+    {rendering && <div className="reader-status" role="status"><LoaderCircle className="loader" /><span>Drawing page {page}…</span></div>}
+    {error ? <div className="reader-status" role="alert">{error}</div> : <div className="pdf-page" style={{ width: pageWidth, height: pageHeight }}>
+      <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />
+      <div className="pdf-text-layer" style={{ transform: `scale(${zoom})`, width: pageWidth / zoom, height: pageHeight / zoom }} aria-label="Clickable page text">
+        {items.map((item, index) => <button key={`${index}-${item.text}`} className={`pdf-text-item ${selected === item.text ? 'is-highlighted' : ''}`} style={{ left: item.left, top: item.top, width: item.width, height: item.height, fontSize: item.fontSize }} onClick={() => onSelect(selected === item.text ? '' : item.text)} aria-label={`Highlight text: ${item.text}`} title="Click to highlight">{item.text}</button>)}
+      </div>
+    </div>}
+    {!rendering && !error && items.length === 0 && <p className="scan-notice">No selectable text found. This may be a scanned page; OCR is not included yet.</p>}
   </div>;
 }

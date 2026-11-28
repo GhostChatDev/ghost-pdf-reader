@@ -1,8 +1,8 @@
-type Props = { zoom?: number; excited?: boolean; compact?: boolean };
+type Props = { zoom?: number; excited?: boolean; compact?: boolean; reading?: boolean };
 
-export default function Mascot({ zoom = 1, excited = false, compact = false }: Props) {
+export default function Mascot({ zoom = 1, excited = false, compact = false, reading = false }: Props) {
   const turn = Math.max(-5, Math.min(5, (zoom - 1) * 12));
-  return <div className={`mascot ${compact ? 'mascot-compact' : ''} ${excited ? 'is-excited' : ''}`} aria-label="Pip, your aqua reading companion" role="img">
+  return <div className={`mascot ${compact ? 'mascot-compact' : ''} ${excited ? 'is-excited' : ''} ${reading ? 'is-reading' : ''}`} aria-label="Pip, your aqua reading companion" role="img">
     <svg viewBox="0 0 360 310" aria-hidden="true">
       <path className="mascot-tail" d="M266 205 C337 174 344 246 296 251 C320 235 311 216 280 232" fill="#54E6D2" stroke="#111615" strokeWidth="9" strokeLinecap="round" />
       <g className="mascot-head" style={{ transform: `rotate(${turn}deg) scale(${Math.min(1.04, 0.98 + zoom * 0.02)})` }}>
