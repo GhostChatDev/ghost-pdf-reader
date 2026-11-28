@@ -8,6 +8,7 @@ import { DrawingToolbar } from './components/DrawingTools';
 import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
+import { importEach } from './lib/pdf-layout';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
@@ -52,10 +53,12 @@ export default function App() {
   async function importFiles(files: FileList | File[]) {
     setError(''); setLoading(true); setPanel('');
     try {
-      const imported: ReaderDocument[] = [];
-      for (const file of Array.from(files)) imported.push(await parseDocument(file));
-      setDocuments((current) => [...current, ...imported]);
-      setActiveId(imported[0].id); resetReader(); setLibraryOpen(false);
+      const { imported, errors } = await importEach(Array.from(files), parseDocument);
+      if (imported.length) {
+        setDocuments((current) => [...current, ...imported]);
+        setActiveId(imported[0].id); resetReader(); setLibraryOpen(false);
+      }
+      if (errors.length) setError(imported.length ? `Opened ${imported.length}, skipped ${errors.length}. ${errors.join(' ')}` : errors.join(' '));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'The file could not be opened.'); }
     finally { setLoading(false); if (inputRef.current) inputRef.current.value = ''; }
   }

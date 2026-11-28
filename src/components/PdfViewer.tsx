@@ -3,6 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 import { DrawingLayer } from './DrawingTools';
+import { textLayerStyle } from '../lib/pdf-layout';
 import type { DrawingTool, Stroke } from './DrawingTools';
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
@@ -57,13 +58,14 @@ export default function PdfViewer({ document, page, zoom, onText, selected, onSe
 
   return <div className="pdf-stage">
     {rendering && <div className="reader-status" role="status"><LoaderCircle className="loader" /><span>Drawing page {page}…</span></div>}
-    {error ? <div className="reader-status" role="alert">{error}</div> : <div className="pdf-page" style={{ width: pageWidth, height: pageHeight }}>
+    {error && <div className="reader-status" role="alert">{error}</div>}
+    <div className="pdf-page" style={{ width: pageWidth, height: pageHeight }}>
       <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />
-      <div className={`pdf-text-layer ${tool !== 'select' ? 'drawing-mode' : ''}`} style={{ transform: `scale(${zoom})`, width: pageWidth / zoom, height: pageHeight / zoom }} aria-label="Clickable page text">
+      <div className={`pdf-text-layer ${tool !== 'select' ? 'drawing-mode' : ''}`} style={textLayerStyle(pageWidth, pageHeight, zoom)} aria-label="Clickable page text">
         {items.map((item, index) => <button key={`${index}-${item.text}`} className={`pdf-text-item ${selected === item.text ? 'is-highlighted' : ''}`} style={{ left: item.left, top: item.top, width: item.width, height: item.height, fontSize: item.fontSize }} onClick={() => onSelect(selected === item.text ? '' : item.text)} aria-label={`Highlight text: ${item.text}`} title="Click to highlight">{item.text}</button>)}
       </div>
       <DrawingLayer width={pageWidth / zoom} height={pageHeight / zoom} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} />
-    </div>}
+    </div>
     {!rendering && !error && items.length === 0 && <p className="scan-notice">No selectable text found. This may be a scanned page; OCR is not included yet.</p>}
   </div>;
 }
