@@ -1,31 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
-import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
-import AnnotationLayer from './AnnotationLayer';
-import type { AnnotationTool, Stroke } from './AnnotationLayer';
-
-function hasText(item: TextContent['items'][number]): item is PdfTextItem {
-  return 'str' in item && Boolean(item.str.trim());
-}
+import type { TextContent } from 'pdfjs-dist/types/src/display/api';
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
 
-type Props = {
-  document: ReaderDocument;
-  page: number;
-  zoom: number;
-  onText: (text: string) => void;
-  selected: string;
-  onSelect: (text: string) => void;
-  tool: AnnotationTool;
-  color: string;
-  size: number;
-  strokes: Stroke[];
-  onStrokes: (strokes: Stroke[]) => void;
-};
-
-export default function PdfViewer({ document, page, zoom, onText, selected, onSelect, tool, color, size, strokes, onStrokes }: Props) {
+export default function PdfViewer({ document, page, zoom, onText, selected, onSelect }: {
+  document: ReaderDocument; page: number; zoom: number; onText: (text: string) => void;
+  selected: string; onSelect: (text: string) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(true);
@@ -38,32 +21,22 @@ export default function PdfViewer({ document, page, zoom, onText, selected, onSe
     let task: { cancel: () => void; promise: Promise<void> } | undefined;
     async function render() {
       if (!document.pdf || !canvasRef.current) return;
-      setRendering(true);
-      setError('');
+      setRendering(true); setError('');
       try {
         const pdfPage = await document.pdf.getPage(page);
         const content: TextContent = await pdfPage.getTextContent();
         if (!active) return;
-        const textItems = content.items.filter(hasText);
+        const textItems = content.items.filter((item) => 'str' in item && Boolean(item.str.trim()));
         onText(textItems.map((item) => item.str).join(' '));
         const baseViewport = pdfPage.getViewport({ scale: 1 });
         setItems(textItems.map((item) => {
-          const transform = item.transform;
-          const x = transform[4];
-          const y = transform[5];
-          const box = baseViewport.convertToViewportRectangle([x, y, x + item.width, y + item.height]);
-          return {
-            text: item.str,
-            left: Math.min(box[0], box[2]),
-            top: Math.min(box[1], box[3]) - 2,
-            width: Math.abs(box[2] - box[0]),
-            height: Math.abs(box[3] - box[1]) + 4,
-            fontSize: Math.max(8, Math.hypot(transform[2], transform[3])),
-          };
+          const transform = item.transform ?? [1, 0, 0, 1, 0, 0];
+          const x = transform[4]; const y = transform[5];
+          const left = baseViewport.convertToViewportRectangle([x, y, x + (item.width ?? 0), y + (item.height ?? 10)]);
+          return { text: item.str, left: Math.min(left[0], left[2]), top: Math.min(left[1], left[3]) - 2, width: Math.abs(left[2] - left[0]), height: Math.abs(left[3] - left[1]) + 4, fontSize: Math.max(8, Math.hypot(transform[2], transform[3])) };
         }));
         const viewport = pdfPage.getViewport({ scale: zoom });
-        setPageWidth(viewport.width);
-        setPageHeight(viewport.height);
+        setPageWidth(viewport.width); setPageHeight(viewport.height);
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Your browser could not open the PDF canvas.');
@@ -76,9 +49,7 @@ export default function PdfViewer({ document, page, zoom, onText, selected, onSe
         await task.promise;
       } catch (reason) {
         if (active && (reason as Error).name !== 'RenderingCancelledException') setError('This page could not be displayed. Try another page or reopen the file.');
-      } finally {
-        if (active) setRendering(false);
-      }
+      } finally { if (active) setRendering(false); }
     }
     void render();
     return () => { active = false; task?.cancel(); };
@@ -88,8 +59,7 @@ export default function PdfViewer({ document, page, zoom, onText, selected, onSe
     {rendering && <div className="reader-status" role="status"><LoaderCircle className="loader" /><span>Drawing page {page}…</span></div>}
     {error ? <div className="reader-status" role="alert">{error}</div> : <div className="pdf-page" style={{ width: pageWidth, height: pageHeight }}>
       <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />
-      <AnnotationLayer strokes={strokes} tool={tool} color={color} size={size} onChange={onStrokes} />
-      <div className={`pdf-text-layer ${tool !== 'select' ? 'drawing-mode' : ''}`} style={{ transform: `scale(${zoom})`, width: pageWidth / zoom, height: pageHeight / zoom }} aria-label="Clickable page text">
+      <div className="pdf-text-layer" style={{ transform: `scale(${zoom})`, width: pageWidth / zoom, height: pageHeight / zoom }} aria-label="Clickable page text">
         {items.map((item, index) => <button key={`${index}-${item.text}`} className={`pdf-text-item ${selected === item.text ? 'is-highlighted' : ''}`} style={{ left: item.left, top: item.top, width: item.width, height: item.height, fontSize: item.fontSize }} onClick={() => onSelect(selected === item.text ? '' : item.text)} aria-label={`Highlight text: ${item.text}`} title="Click to highlight">{item.text}</button>)}
       </div>
     </div>}
