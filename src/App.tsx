@@ -15,6 +15,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const active = documents.find((document) => document.id === activeId);
   const snippets = active ? matchingSnippets(active.text, query) : [];
 
@@ -47,7 +48,7 @@ export default function App() {
       </a>
       <span className="private-label"><span className="status-dot" />Private by design</span>
       <button className="button secondary library-toggle" onClick={() => setLibraryOpen(!libraryOpen)}><Menu size={18} />Library</button>
-      <button className="button primary" onClick={() => inputRef.current?.click()} disabled={loading}><Plus size={18} />Open document</button>
+      <button className="button primary" onClick={() => setImportOpen(true)} disabled={loading}><Plus size={18} />Open document</button>
     </header>
 
     <div className="workspace">
@@ -71,7 +72,7 @@ export default function App() {
           <div className="eyebrow"><BookOpen size={16} />A QUIETER WAY TO READ</div>
           <h1>Your documents.<br /><span>Without the noise.</span></h1>
           <p className="intro">Open a document and make yourself at home.<br className="desktop-break" /> No accounts. No uploads. Just you and the page.</p>
-          <button className={`dropzone ${dragging ? 'dragging' : ''}`} onClick={() => inputRef.current?.click()} disabled={loading}>
+          <button className={`dropzone ${dragging ? 'dragging' : ''}`} onClick={() => setImportOpen(true)} disabled={loading}>
             <span className="upload-icon">{loading ? <span className="spinner" /> : <Upload size={28} />}</span>
             <strong>{loading ? 'Opening your document…' : dragging ? 'Drop it right here' : 'Drop a document to begin'}</strong>
             <span>or <u>choose a file</u> from your device</span>
@@ -93,5 +94,16 @@ export default function App() {
         </>}
       </main>
     </div>
+    {importOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setImportOpen(false); }}>
+      <section className="import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title">
+        <button className="icon-button modal-close" onClick={() => setImportOpen(false)} aria-label="Close import dialog"><X size={20} /></button>
+        <span className="upload-icon"><Upload size={26} /></span>
+        <h2 id="import-title">Open a document</h2>
+        <p>Choose one or more files from your device. They’ll be read privately in this tab.</p>
+        <div className="format-list"><span>PDF</span><span>TXT</span><span>DOCX</span><span>CSV</span><span>XLSX</span></div>
+        <button className="button primary choose-files" onClick={() => { inputRef.current?.click(); setImportOpen(false); }}><FolderOpen size={18} />Choose files</button>
+        <small>Maximum 25 MB per file · No uploads</small>
+      </section>
+    </div>}
   </div>;
 }
