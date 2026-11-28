@@ -3,12 +3,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const limit = 64 * 1024;
+// 8 chunks x 8,000 characters, up to 3 UTF-8 bytes each, plus JSON escaping.
+export const limit = 320 * 1024;
 const rateWindow = 60_000;
 const requests = new Map();
 
+class TooLargeError extends Error {}
+
+// Same-origin only: no Access-Control-Allow-Origin header, so other websites cannot read answers.
 function send(response, status, value) {
-  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(value));
 }
 
@@ -17,14 +21,26 @@ async function readBody(request) {
   const parts = [];
   for await (const part of request) {
     size += part.length;
-    if (size > limit) throw new Error('Request too large');
+    if (size > limit) throw new TooLargeError('Request too large');
     parts.push(part);
   }
   return JSON.parse(Buffer.concat(parts).toString('utf8'));
 }
 
+// A browser sends Origin on cross-site POSTs; refuse any origin that is not this server.
+export function sameOrigin(request) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try { return new URL(origin).host === request.headers.host; } catch { return false; }
+}
+
+function clientKey(request) {
+  const forwarded = process.env.TRUST_PROXY === '1' ? String(request.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
+  return forwarded || request.socket.remoteAddress || 'unknown';
+}
+
 function allowed(request) {
-  const key = request.socket.remoteAddress || 'unknown';
+  const key = clientKey(request);
   const now = Date.now();
   const previous = (requests.get(key) || []).filter((time) => now - time < rateWindow);
   if (previous.length >= 10) return false;
@@ -34,11 +50,8 @@ function allowed(request) {
 }
 
 export async function handleAiRequest(request, response) {
-  if (request.method === 'OPTIONS') {
-    response.writeHead(204, { Allow: 'POST, OPTIONS', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
-    response.end();
-    return;
-  }
+  if (request.method !== 'POST') return send(response, 405, { error: 'Use POST from this app.' });
+  if (!sameOrigin(request)) return send(response, 403, { error: 'Requests from other websites are not allowed.' });
   if (!process.env.OPENROUTER_API_KEY || !process.env.OPENROUTER_MODEL) {
     return send(response, 503, { error: 'AI is not configured on this server. Set OPENROUTER_API_KEY and OPENROUTER_MODEL.' });
   }
@@ -67,7 +80,10 @@ export async function handleAiRequest(request, response) {
     if (typeof content !== 'string') return send(response, 502, { error: 'The AI service returned no answer.' });
     return send(response, 200, { answer: content, model: data.model, usage: data.usage || null, cost: typeof data.usage?.cost === 'number' ? data.usage.cost : null, truncated: data.choices[0].finish_reason === 'length' });
   } catch (error) {
-    return send(response, error instanceof SyntaxError ? 400 : 400, { error: 'Invalid or oversized request.' });
+    if (error instanceof TooLargeError) return send(response, 413, { error: 'The excerpts are too large. Ask about a shorter selection.' });
+    if (error instanceof SyntaxError) return send(response, 400, { error: 'The request was not valid JSON.' });
+    if (error?.name === 'AbortError') { if (!response.writableEnded) response.destroy(); return; }
+    return send(response, 502, { error: 'The server could not reach the AI service. Check the network and try again.' });
   }
 }
 

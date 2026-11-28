@@ -71,7 +71,12 @@ export default function App() {
     if (active && (event.ctrlKey || event.metaKey)) { event.preventDefault(); changeZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1)); }
   }
 
-  return <div className="app-shell" onWheel={onReaderWheel}>
+  function onFileDrop(event: React.DragEvent) {
+    event.preventDefault();
+    if (event.dataTransfer.files.length && !loading) void importFiles(event.dataTransfer.files);
+  }
+
+  return <div className="app-shell" onWheel={onReaderWheel} onDragOver={(event) => event.preventDefault()} onDrop={onFileDrop}>
     <input ref={inputRef} className="visually-hidden" type="file" accept={accept} multiple onChange={(event) => event.target.files && void importFiles(event.target.files)} />
     <header className="topbar">
       <button className="brand" onClick={() => { if (activeId) { setActiveId(''); resetReader(); } else setPanel('import'); }} aria-label="Pip Reader home"><Mascot compact /><span>PIP<span>READER</span></span></button>
@@ -95,7 +100,7 @@ export default function App() {
 
       <main className="reader-area">
         {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="Dismiss error"><X size={18} /></button></div>}
-        {!active ? <section className="welcome" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (event.dataTransfer.files.length) void importFiles(event.dataTransfer.files); }}>
+        {!active ? <section className="welcome">
           <div className="welcome-copy"><span className="eyebrow">PDF. READ. READ.</span><h1>A little buddy.<br />A lot to <em>read.</em></h1><p>Meet Pip. Your playful, private reading companion.<br />Bring a document and settle in together.</p></div>
           <div className="mascot-hero"><div className="mascot-dots" /><Mascot /><span className="mascot-spark spark-one">+</span><span className="mascot-spark spark-two">+</span></div>
           <div className="welcome-actions"><button className="pdf-button" onClick={() => setPanel('import')} disabled={loading}><FileText size={28} /><span>{loading ? 'Opening…' : 'PDF'}<small>DROP IT OR CHOOSE A FILE</small></span><ArrowRight size={25} /></button><button className="other-formats" onClick={() => setPanel('import')}>TXT, DOCX, CSV & XLSX welcome too</button></div>
