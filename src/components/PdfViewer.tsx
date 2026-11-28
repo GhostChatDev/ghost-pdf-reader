@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
-import type { TextContent } from 'pdfjs-dist/types/src/display/api';
+import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
 
@@ -26,7 +26,7 @@ export default function PdfViewer({ document, page, zoom, onText, selected, onSe
         const pdfPage = await document.pdf.getPage(page);
         const content: TextContent = await pdfPage.getTextContent();
         if (!active) return;
-        const textItems = content.items.filter((item) => 'str' in item && Boolean(item.str.trim()));
+        const textItems = content.items.filter((item): item is PdfTextItem => 'str' in item && Boolean(item.str.trim()));
         onText(textItems.map((item) => item.str).join(' '));
         const baseViewport = pdfPage.getViewport({ scale: 1 });
         setItems(textItems.map((item) => {
