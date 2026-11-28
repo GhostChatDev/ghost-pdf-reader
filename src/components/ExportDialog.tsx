@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Download, FileText, X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 
-type Props = { document: ReaderDocument; page: number; onClose: () => void };
+type Props = { document: ReaderDocument; page: number; initialNotes?: string; onClose: () => void };
 
-export default function ExportDialog({ document, page, onClose }: Props) {
-  const [notes, setNotes] = useState('');
+export default function ExportDialog({ document, page, initialNotes = '', onClose }: Props) {
+  const [notes, setNotes] = useState(initialNotes);
   const [downloaded, setDownloaded] = useState(false);
   const location = document.kind === 'pdf' ? `Page ${page} of ${document.pageCount}` : 'Extracted text';
 
