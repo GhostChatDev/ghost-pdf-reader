@@ -13,7 +13,8 @@ export type ReaderDocument = {
   pdf?: pdfjs.PDFDocumentProxy;
   pageCount: number;
 };
-export const extensions = ['pdf', 'txt', 'docx', 'csv', 'xlsx'];
+import { extensions, fileProblem } from './search';
+export { extensions, matchingPage, matchingSnippets } from './search';
 export const accept = extensions.map((extension) => `.${extension}`).join(',');
 
 export function formatBytes(bytes: number) {
@@ -35,10 +36,8 @@ async function getOfficeText(file: File, extension: string) {
 export async function parseDocument(file: File): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
   const id = crypto.randomUUID();
-  if (!extensions.includes(extension)) {
-    throw new Error(`“${file.name}” isn’t supported. Choose PDF, TXT, DOCX, CSV or XLSX.`);
-  }
-  if (file.size > 25 * 1024 * 1024) throw new Error('Files must be smaller than 25 MB.');
+  const problem = fileProblem(file.name, file.size);
+  if (problem) throw new Error(problem);
   if (extension === 'pdf') {
     const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
     let text = '';
@@ -55,22 +54,3 @@ export async function parseDocument(file: File): Promise<ReaderDocument> {
   return { id, name: file.name, kind: 'text', text, pageCount: 1 };
 }
 
-function searchExpression(query: string) {
-  return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-}
-
-export function matchingPage(text: string, query: string, occurrence: number) {
-  const match = [...text.matchAll(searchExpression(query))][occurrence];
-  if (!match) return 1;
-  const markers = [...text.slice(0, match.index).matchAll(/(?:^|\n)Page (\d+)\n/g)];
-  return Number(markers.at(-1)?.[1] ?? 1);
-}
-
-export function matchingSnippets(text: string, query: string) {
-  if (!query.trim()) return [];
-  return [...text.matchAll(searchExpression(query))].slice(0, 30).map((match) => {
-    const start = Math.max(0, match.index - 80);
-    const end = Math.min(text.length, match.index + match[0].length + 120);
-    return text.slice(start, end).replace(/\s+/g, ' ');
-  });
-}
