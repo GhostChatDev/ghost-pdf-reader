@@ -55,10 +55,20 @@ export async function parseDocument(file: File): Promise<ReaderDocument> {
   return { id, name: file.name, kind: 'text', text, pageCount: 1 };
 }
 
+function searchExpression(query: string) {
+  return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+}
+
+export function matchingPage(text: string, query: string, occurrence: number) {
+  const match = [...text.matchAll(searchExpression(query))][occurrence];
+  if (!match) return 1;
+  const markers = [...text.slice(0, match.index).matchAll(/(?:^|\n)Page (\d+)\n/g)];
+  return Number(markers.at(-1)?.[1] ?? 1);
+}
+
 export function matchingSnippets(text: string, query: string) {
   if (!query.trim()) return [];
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return [...text.matchAll(new RegExp(escaped, 'gi'))].slice(0, 30).map((match) => {
+  return [...text.matchAll(searchExpression(query))].slice(0, 30).map((match) => {
     const start = Math.max(0, match.index - 80);
     const end = Math.min(text.length, match.index + match[0].length + 120);
     return text.slice(start, end).replace(/\s+/g, ' ');
