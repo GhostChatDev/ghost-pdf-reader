@@ -3,6 +3,8 @@ import { ArrowDownToLine, ArrowRight, ChevronLeft, ChevronRight, Download, FileT
 import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
 import ExportDialog from './components/ExportDialog';
+import AnnotationToolbar from './components/AnnotationToolbar';
+import type { AnnotationTool, Stroke } from './components/AnnotationLayer';
 import { accept, formatBytes, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 
@@ -22,7 +24,16 @@ export default function App() {
   const [panel, setPanel] = useState<Panel>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [tool, setTool] = useState<AnnotationTool>('select');
+  const [drawColor, setDrawColor] = useState('#00a38f');
+  const [drawSize, setDrawSize] = useState(6);
+  const [annotations, setAnnotations] = useState<Record<string, Stroke[]>>(() => {
+    try { return JSON.parse(localStorage.getItem('pip-reader-annotations-v1') || '{}') as Record<string, Stroke[]>; }
+    catch { return {}; }
+  });
   const active = documents.find((document) => document.id === activeId);
+  const annotationKey = active ? `${active.name}:${active.file?.size ?? 0}:${active.file?.lastModified ?? 0}:${page}` : '';
+  const strokes = annotations[annotationKey] ?? [];
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
   const matches = matchingSnippets(readableText, query);
   const changePageText = useCallback((text: string) => setPageText(text), []);
@@ -58,7 +69,7 @@ export default function App() {
   return <div className="app-shell" onWheel={onReaderWheel}>
     <input ref={inputRef} className="visually-hidden" type="file" accept={accept} multiple onChange={(event) => event.target.files && void importFiles(event.target.files)} />
     <header className="topbar">
-      <button className="brand" onClick={() => { setActiveId(''); resetReader(); }} aria-label="Pip Reader home"><Mascot compact /><span>PIP<span>READER</span></span></button>
+      <button className="brand" onClick={() => { if (active) { setActiveId(''); resetReader(); } else { setPanel('import'); } }} aria-label={active ? 'Pip Reader home' : 'Open a document'}><Mascot compact /><span>PIP<span>READER</span></span></button>
       <span className="private-label"><ShieldCheck size={16} />YOUR FILES STAY LOCAL</span>
       <button className="icon-button library-toggle" aria-label="Open library" onClick={() => setLibraryOpen(!libraryOpen)}><Menu size={22} /></button>
       <button className={`icon-button search-toggle ${searchOpen ? 'active' : ''}`} aria-label="Search current page" disabled={!active} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} /></button>
