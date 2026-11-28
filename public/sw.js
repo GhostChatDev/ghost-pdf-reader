@@ -1,5 +1,7 @@
-const CACHE = 'ghost-reader-v2';
-const CORE = ['/', '/manifest.webmanifest', '/ghost.svg', '/icon.jpg'];
+const CACHE = 'ghost-reader-v3';
+// Relative to this file, so it works in a subfolder such as /ghost-pdf-reader/.
+const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon.jpg'];
+const HOME = new URL('./', self.location.href).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
@@ -25,7 +27,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fetch(request).then((response) => saveCopy(event, request, response)).catch(async () => {
     const cached = await caches.match(request);
     if (cached) return cached;
-    if (request.mode === 'navigate') return (await caches.match('/')) || Response.error();
+    if (request.mode === 'navigate') return (await caches.match(HOME)) || Response.error();
     return Response.error();
   }));
 });
