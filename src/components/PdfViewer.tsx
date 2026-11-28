@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
+import { DrawingLayer } from './DrawingTools';
+import type { DrawingTool, Stroke } from './DrawingTools';
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
+type Props = { document: ReaderDocument; page: number; zoom: number; onText: (text: string) => void; selected: string; onSelect: (text: string) => void; tool: DrawingTool; color: string; size: number; opacity: number; strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void };
 
-export default function PdfViewer({ document, page, zoom, onText, selected, onSelect }: {
-  document: ReaderDocument; page: number; zoom: number; onText: (text: string) => void;
-  selected: string; onSelect: (text: string) => void;
-}) {
+export default function PdfViewer({ document, page, zoom, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(true);
@@ -59,9 +59,10 @@ export default function PdfViewer({ document, page, zoom, onText, selected, onSe
     {rendering && <div className="reader-status" role="status"><LoaderCircle className="loader" /><span>Drawing page {page}…</span></div>}
     {error ? <div className="reader-status" role="alert">{error}</div> : <div className="pdf-page" style={{ width: pageWidth, height: pageHeight }}>
       <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />
-      <div className="pdf-text-layer" style={{ transform: `scale(${zoom})`, width: pageWidth / zoom, height: pageHeight / zoom }} aria-label="Clickable page text">
+      <div className={`pdf-text-layer ${tool !== 'select' ? 'drawing-mode' : ''}`} style={{ transform: `scale(${zoom})`, width: pageWidth / zoom, height: pageHeight / zoom }} aria-label="Clickable page text">
         {items.map((item, index) => <button key={`${index}-${item.text}`} className={`pdf-text-item ${selected === item.text ? 'is-highlighted' : ''}`} style={{ left: item.left, top: item.top, width: item.width, height: item.height, fontSize: item.fontSize }} onClick={() => onSelect(selected === item.text ? '' : item.text)} aria-label={`Highlight text: ${item.text}`} title="Click to highlight">{item.text}</button>)}
       </div>
+      <DrawingLayer width={pageWidth / zoom} height={pageHeight / zoom} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} />
     </div>}
     {!rendering && !error && items.length === 0 && <p className="scan-notice">No selectable text found. This may be a scanned page; OCR is not included yet.</p>}
   </div>;

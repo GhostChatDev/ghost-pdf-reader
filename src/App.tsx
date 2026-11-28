@@ -3,6 +3,8 @@ import { ArrowDownToLine, ArrowRight, ChevronLeft, ChevronRight, Download, FileT
 import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
 import ExportDialog from './components/ExportDialog';
+import { DrawingToolbar } from './components/DrawingTools';
+import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, formatBytes, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 
@@ -22,10 +24,21 @@ export default function App() {
   const [panel, setPanel] = useState<Panel>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [tool, setTool] = useState<DrawingTool>('select');
+  const [color, setColor] = useState('#172a26');
+  const [size, setSize] = useState(6);
+  const [opacity, setOpacity] = useState(0.85);
+  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>({});
+  const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const active = documents.find((document) => document.id === activeId);
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
   const matches = matchingSnippets(readableText, query);
+  const drawingKey = active ? `${active.id}:${page}` : '';
+  const strokes = drawings[drawingKey] ?? [];
   const changePageText = useCallback((text: string) => setPageText(text), []);
+  function updateStrokes(next: Stroke[]) { setDrawings((current) => ({ ...current, [drawingKey]: next })); setRedoStack([]); }
+  function undoDrawing() { if (!strokes.length) return; const last = strokes[strokes.length - 1]; setRedoStack((current) => [...current, last]); setDrawings((current) => ({ ...current, [drawingKey]: strokes.slice(0, -1) })); }
+  function redoDrawing() { if (!redoStack.length) return; const last = redoStack[redoStack.length - 1]; setDrawings((current) => ({ ...current, [drawingKey]: [...strokes, last] })); setRedoStack((current) => current.slice(0, -1)); }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) { if (event.key === 'Escape') { setPanel(''); setSearchOpen(false); setLibraryOpen(false); } }
@@ -58,7 +71,7 @@ export default function App() {
   return <div className="app-shell" onWheel={onReaderWheel}>
     <input ref={inputRef} className="visually-hidden" type="file" accept={accept} multiple onChange={(event) => event.target.files && void importFiles(event.target.files)} />
     <header className="topbar">
-      <button className="brand" onClick={() => { setActiveId(''); resetReader(); }} aria-label="Pip Reader home"><Mascot compact /><span>PIP<span>READER</span></span></button>
+      <button className="brand" onClick={() => { if (activeId) { setActiveId(''); resetReader(); } else setPanel('import'); }} aria-label="Pip Reader home"><Mascot compact /><span>PIP<span>READER</span></span></button>
       <span className="private-label"><ShieldCheck size={16} />YOUR FILES STAY LOCAL</span>
       <button className="icon-button library-toggle" aria-label="Open library" onClick={() => setLibraryOpen(!libraryOpen)}><Menu size={22} /></button>
       <button className={`icon-button search-toggle ${searchOpen ? 'active' : ''}`} aria-label="Search current page" disabled={!active} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} /></button>
@@ -87,7 +100,8 @@ export default function App() {
           <div className="document-toolbar"><div className="document-title"><Mascot compact excited={Boolean(selected)} zoom={zoom} reading /><div><strong>{active.name}</strong><span>{active.file ? formatBytes(active.file.size) : 'Extracted document'} · {active.kind.toUpperCase()}</span></div></div><button className="button quiet" onClick={() => setPanel('export')}><Download size={17} />Save notes</button></div>
           {searchOpen && <div className="search-panel"><label className="search-field"><Search size={19} /><span className="visually-hidden">Filter current page text</span><input autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setSelected(''); }} placeholder="Filter this page…" /><button className="icon-button" aria-label="Close search" onClick={() => { setSearchOpen(false); setQuery(''); }}><X size={18} /></button></label><span>{query ? `${matches.length}${matches.length === 30 ? '+' : ''} matching passages` : 'Type to show only matching text'}</span></div>}
           <div className="page-toolbar">{active.kind === 'pdf' ? <div className="page-controls"><button className="icon-button" disabled={page <= 1} onClick={() => { setPage(page - 1); setSelected(''); }} aria-label="Previous page"><ChevronLeft size={19} /></button><span>Page <strong>{page}</strong> / {active.pageCount}</span><button className="icon-button" disabled={page >= active.pageCount} onClick={() => { setPage(page + 1); setSelected(''); }} aria-label="Next page"><ChevronRight size={19} /></button></div> : <span>EXTRACTED TEXT</span>}<span className="zoom-hint">Ctrl + scroll to zoom</span><div className="zoom-controls"><button className="icon-button" disabled={zoom <= 0.6} onClick={() => changeZoom(zoom - 0.2)} aria-label="Zoom out"><Minus size={17} /></button><span>{Math.round(zoom * 100)}%</span><button className="icon-button" disabled={zoom >= 2} onClick={() => changeZoom(zoom + 0.2)} aria-label="Zoom in"><Plus size={17} /></button></div></div>
-          {query ? <section className="filtered-text" aria-live="polite"><h2>Matching page text</h2>{matches.length ? matches.map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => setSelected(selected === snippet ? '' : snippet)}>{snippet}</button>) : <div className="no-matches"><Search size={26} /><strong>No “{query}” on this page</strong><p>Try another word or turn to a different page.</p></div>}</section> : active.kind === 'pdf' ? <PdfViewer document={active} page={page} zoom={zoom} onText={changePageText} selected={selected} onSelect={setSelected} /> : <article className="text-reader" style={{ fontSize: `${zoom}em` }}>{(active.text || 'No readable text found.').split(/\n{2,}/).map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => setSelected(selected === snippet ? '' : snippet)}>{snippet}</button>)}</article>}
+          {active.kind === 'pdf' && <DrawingToolbar tool={tool} color={color} size={size} opacity={opacity} canUndo={strokes.length > 0} canRedo={redoStack.length > 0} hasStrokes={strokes.length > 0} onTool={(next) => { setTool(next); setSelected(''); }} onColor={setColor} onSize={setSize} onOpacity={setOpacity} onUndo={undoDrawing} onRedo={redoDrawing} onClear={() => updateStrokes([])} />}
+          {query ? <section className="filtered-text" aria-live="polite"><h2>Matching page text</h2>{matches.length ? matches.map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => setSelected(selected === snippet ? '' : snippet)}>{snippet}</button>) : <div className="no-matches"><Search size={26} /><strong>No “{query}” on this page</strong><p>Try another word or turn to a different page.</p></div>}</section> : active.kind === 'pdf' ? <PdfViewer document={active} page={page} zoom={zoom} onText={changePageText} selected={selected} onSelect={setSelected} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onStrokes={updateStrokes} /> : <article className="text-reader" style={{ fontSize: `${zoom}em` }}>{(active.text || 'No readable text found.').split(/\n{2,}/).map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => setSelected(selected === snippet ? '' : snippet)}>{snippet}</button>)}</article>}
           {selected && <div className="highlight-toast" role="status">Pip found it! This passage is highlighted.</div>}
         </>}
       </main>
