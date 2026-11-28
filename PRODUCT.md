@@ -4,7 +4,7 @@
 - **Working name:** Ghost Reader.
 - **Description:** A private, local-first document reader for opening and searching everyday files.
 - **Audience:** People who want a focused reading workspace without creating an account.
-- **Stage:** Reader MVP, the first stage of the supplied product plan.
+- **Stage:** Reader and AI MVP, with basic exports and launch configuration. Public launch still requires the safeguards below.
 
 ## Current scope
 - Import PDF, TXT, DOCX, CSV and XLSX by file picker or drag and drop.
@@ -13,10 +13,14 @@
 - Keep a file list during the current visit, with page navigation, zoom and search.
 - Explain unsupported formats and file-reading failures clearly.
 
-## Out of scope for this stage
-- AI chat, Qwen/OpenRouter, summaries and selected-text explanations.
-- Exporting notes, ads, accounts and a server.
-- Scanned-document OCR. A scanned PDF can be viewed, but may have no searchable text.
+## Current AI and export scope
+- Optional document questions, summaries and selected-text explanations use a configurable OpenRouter model through the server route, with page excerpts and cancellation.
+- Notes and AI answers can be previewed and downloaded as TXT or a one-page basic-Latin PDF.
+- Accounts, ads and scanned-document OCR remain out of scope. A scanned PDF can be viewed, but may have no searchable text.
+
+## Public launch requirements
+- Add authentication, HTTPS, a distributed rate limiter and a reviewed privacy notice before exposing the AI server publicly. The included per-process rate limit is only a basic safeguard.
+- No ad integration is included. Any future ad provider requires clear labelling and privacy/consent review, and must never delay or lose an export.
 
 ## Platform and privacy
 - Modern browsers with JavaScript and Web Workers, at phone, tablet and desktop widths.

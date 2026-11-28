@@ -1,4 +1,7 @@
 import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const limit = 64 * 1024;
 const rateWindow = 60_000;
@@ -68,8 +71,25 @@ export async function handleAiRequest(request, response) {
   }
 }
 
-const server = http.createServer((request, response) => {
-  if (request.method === 'POST' && request.url === '/api/ask-document') return handleAiRequest(request, response);
-  return send(response, 404, { error: 'Not found' });
+const server = http.createServer(async (request, response) => {
+  const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+  if (url.pathname === '/api/ask-document') return handleAiRequest(request, response);
+  if (request.method === 'OPTIONS') return handleAiRequest(request, response);
+  if (!['GET', 'HEAD'].includes(request.method || '')) return send(response, 404, { error: 'Not found' });
+  try {
+    const pathname = decodeURIComponent(url.pathname);
+    const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    const root = path.resolve(process.cwd(), 'dist');
+    const file = path.resolve(root, relative);
+    if (!file.startsWith(`${root}${path.sep}`)) return send(response, 403, { error: 'Forbidden' });
+    const content = await fs.readFile(file);
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+    response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': file.endsWith('.html') ? 'no-cache' : 'public, max-age=3600' });
+    response.end(request.method === 'HEAD' ? undefined : content);
+  } catch {
+    return send(response, 404, { error: 'File not found. Run npm run build before starting the production server.' });
+  }
 });
-server.listen(Number(process.env.PORT) || 3000);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  server.listen(Number(process.env.PORT) || 3000);
+}
