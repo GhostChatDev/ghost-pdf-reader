@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import type { ReaderDocument } from '../lib/documents';
+
+type Chunk = { page: number; text: string };
+type Props = { document: ReaderDocument; selected: string; onClose: () => void; onPage: (page: number) => void; onAnswer: (answer: string) => void };
+
+function chunksFor(document: ReaderDocument): Chunk[] {
+  const sections = document.kind === 'pdf'
+    ? document.text.split(/(?:^|\n)Page \d+\n/).slice(1)
+    : [document.text];
+  return sections.flatMap((text, index) => {
+    const chunks: Chunk[] = [];
+    for (let offset = 0; offset < text.length; offset += 5500) {
+      const part = text.slice(offset, offset + 5500).trim();
+      if (part) chunks.push({ page: index + 1, text: part });
+    }
+    return chunks;
+  });
+}
+
+export default function AskDocumentPanel({ document, selected, onClose, onPage, onAnswer }: Props) {
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
+  const [sources, setSources] = useState<Chunk[]>([]);
+  const [consent, setConsent] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const chunks = chunksFor(document);
+
+  async function ask(mode: 'question' | 'summary' | 'explain') {
+    const abort = new AbortController();
+    controller.current = abort;
+    setError(''); setAnswer(''); setSources([]); setProgress('Preparing excerpts…');
+    async function request(prompt: string, excerpts: Chunk[]) {
+      const response = await fetch('/api/ask-document', { method: 'POST', signal: abort.signal,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: prompt, chunks: excerpts }) });
+      const type = response.headers.get('content-type') || '';
+      if (!type.includes('application/json')) throw new Error('The AI server is unavailable. Start the configured server; your document is still local.');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'The AI request failed. Try again later.');
+      if (typeof data.answer !== 'string') throw new Error('The AI service returned no answer.');
+      return data.answer as string;
+    }
+    try {
+      let used = chunks;
+      let result: string;
+      if (mode === 'summary') {
+        if (chunks.length > 32) throw new Error('This document needs more than 32 excerpts. Ask a specific question or explain a selected passage instead.');
+        const summaries: Chunk[] = [];
+        for (let start = 0; start < chunks.length; start += 6) {
+          setProgress(`Summarizing excerpts ${start + 1}–${Math.min(start + 6, chunks.length)} of ${chunks.length}…`);
+          const batch = chunks.slice(start, start + 6);
+          summaries.push({ page: batch[0].page, text: await request('Summarize these excerpts faithfully. Keep original page citations and note any missing context.', batch) });
+        }
+        result = summaries.length === 1 ? summaries[0].text : await request('Combine these partial summaries into one concise summary. Preserve original page citations, not the excerpt numbering. Do not invent missing details.', summaries);
+      } else {
+        const terms = question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
+        used = mode === 'explain' ? [{ page: chunks.find((chunk) => chunk.text.includes(selected))?.page ?? 1, text: selected.slice(0, 7000) }]
+          : chunks.map((chunk, index) => ({ chunk, index, score: terms.reduce((total, term) => total + (chunk.text.toLowerCase().includes(term) ? 1 : 0), 0) }))
+            .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 6).map(({ chunk }) => chunk);
+        result = await request(mode === 'explain' ? 'Explain this selected passage in plain language, citing its source page.' : question, used);
+      }
+      if (!abort.signal.aborted) { setAnswer(result); setSources(used); onAnswer(result); }
+    } catch (reason) {
+      setError(abort.signal.aborted ? 'Request cancelled. No answer was saved. A provider request already sent may still be billed.' : reason instanceof Error ? reason.message : 'The request failed.');
+    } finally { if (controller.current === abort) { controller.current = null; setProgress(''); } }
+  }
+  const busy = Boolean(progress);
+  return <div className="modal-backdrop"><section className="privacy-dialog ai-panel" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <button className="icon-button modal-close" onClick={onClose} aria-label="Close document AI" autoFocus><X size={20} /></button>
+    <h2 id="ask-title">Ask this document</h2>
+    <p>{document.name}</p>
+    <p>Optional AI sends excerpts to the server and its configured OpenRouter model. It may miss context or make mistakes. Check the source before relying on an answer.</p>
+    <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
+    {!chunks.length && <p role="status">No readable text. A scanned PDF needs OCR before AI can use it.</p>}
+    <form onSubmit={(event) => { event.preventDefault(); if (!busy && consent && question.trim() && chunks.length) void ask('question'); }}>
+      <label htmlFor="document-question">Question</label>
+      <textarea id="document-question" value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={4000} disabled={busy} placeholder="What does the document say about…?" />
+      <div className="ai-actions"><button className="button aqua" disabled={busy || !consent || !question.trim() || !chunks.length}>Ask question</button><button type="button" className="button quiet" disabled={busy || !consent || !chunks.length} onClick={() => void ask('summary')}>Summarize</button><button type="button" className="button quiet" disabled={busy || !consent || !selected || !chunks.length} onClick={() => void ask('explain')}>Explain selected text</button></div>
+    </form>
+    {busy && <div role="status"><p>{progress}</p><button className="button quiet" onClick={() => controller.current?.abort()}>Cancel request</button></div>}
+    {error && <p role="alert">{error}</p>}
+    {answer && <section aria-label="AI answer"><h3>Answer</h3><p className="ai-answer">{answer}</p><h3>Excerpts supplied — verify against the document</h3>{sources.filter((source, index, all) => all.findIndex((item) => item.page === source.page) === index).map((source) => <details key={source.page}><summary>Page {source.page}</summary><p>{source.text.slice(0, 400)}</p><button className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open source</button></details>)}<p>You can edit and export this answer with Save notes after closing this panel.</p></section>}
+    <p>No answer is simulated. AI requires server configuration. Questions use up to six relevant excerpts, not necessarily the whole document.</p>
+  </section></div>;
+}
