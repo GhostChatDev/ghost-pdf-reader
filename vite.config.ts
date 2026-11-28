@@ -17,7 +17,6 @@ export default defineConfig(async ({ mode }) => {
         });
       },
     }],
-    // Relative paths: works at the domain root and in the GitHub Pages subfolder /ghost-pdf-reader/.
     base: './',
     build: { chunkSizeWarningLimit: 1600 },
   };
