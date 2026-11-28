@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReaderDocument } from '../lib/documents';
 
-export default function PdfViewer({ document, page, zoom, query }: {
-  document: ReaderDocument; page: number; zoom: number; query: string;
+export default function PdfViewer({ document, page, zoom, query, onText }: {
+  document: ReaderDocument; page: number; zoom: number; query: string; onText: (text: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(true);
-  const [pageText, setPageText] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -19,7 +18,7 @@ export default function PdfViewer({ document, page, zoom, query }: {
         const pdfPage = await document.pdf.getPage(page);
         const content = await pdfPage.getTextContent();
         if (!active) return;
-        setPageText(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
+        onText(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
         const viewport = pdfPage.getViewport({ scale: zoom });
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
@@ -33,21 +32,15 @@ export default function PdfViewer({ document, page, zoom, query }: {
         await task.promise;
       } catch (reason) {
         if (active && (reason as Error).name !== 'RenderingCancelledException') setError('This page could not be displayed. Try another page or reopen the file.');
-      } finally {
-        if (active) setRendering(false);
-      }
+      } finally { if (active) setRendering(false); }
     }
     render();
     return () => { active = false; task?.cancel(); };
-  }, [document, page, zoom]);
+  }, [document, page, zoom, onText]);
 
-  const hasMatch = query && pageText.toLowerCase().includes(query.toLowerCase());
   return <div className="pdf-stage">
     {rendering && <div className="loading-note" role="status">Drawing page {page}…</div>}
     {error ? <div className="inline-error" role="alert">{error}</div> : <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />}
-    <details className="page-transcript">
-      <summary>Extracted page text {hasMatch ? '· search match' : ''}</summary>
-      <p>{pageText || 'No selectable text was found on this page. Scanned pages are not supported yet.'}</p>
-    </details>
+    {!query && <p className="page-filter-hint">Use search to see only matching page text.</p>}
   </div>;
 }
