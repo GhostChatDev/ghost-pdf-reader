@@ -16,7 +16,8 @@ import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, fetchDocumentFromUrl, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
-import { DRAWINGS_STORAGE_KEY, loadDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { DRAWINGS_STORAGE_KEY, loadDrawings, saveDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { listStoredDocuments, loadStoredDrawings, saveStoredDrawings, syncLibrary } from './lib/local-db';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
@@ -74,6 +75,31 @@ export default function App() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  // Restore the on-device library (IndexedDB) once, then mirror every change back to it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [stored, storedDrawings] = await Promise.all([listStoredDocuments(), loadStoredDrawings()]);
+        if (cancelled) return;
+        if (Object.keys(storedDrawings).length) setDrawings((current) => saveDrawings({ ...storedDrawings, ...current }));
+        const docs: ReaderDocument[] = [];
+        for (const item of stored) {
+          try {
+            const parsed = await parseDocument(new File([item.file], item.fileName, { type: item.file.type }));
+            docs.push({ ...parsed, id: item.id, name: item.name, favorite: item.favorite, bookmarks: item.bookmarks ?? [], lastPage: item.lastPage ?? 1 });
+          } catch { /* a stored file that no longer parses is skipped, not deleted */ }
+        }
+        if (!cancelled && docs.length) { setDocuments((current) => [...docs, ...current.filter((d) => !docs.some((s) => s.id === d.id))]); setActiveId((id) => id || docs[0].id); }
+      } catch { /* IndexedDB unavailable: the library stays for this tab only */ }
+      finally { if (!cancelled) setRestored(true); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => { if (restored) void syncLibrary(documents).catch(() => setError('This browser could not save the library on the device (storage may be full).')); }, [documents, restored]);
+  useEffect(() => { if (restored) void saveStoredDrawings(drawings).catch(() => undefined); }, [drawings, restored]);
 
   const active = documents.find((document) => document.id === activeId);
   // Per-document reading memory: switching files resumes the last page and restores bookmarks.

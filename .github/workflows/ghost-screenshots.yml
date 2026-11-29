@@ -443,6 +443,7 @@ jobs:
           import http from "node:http";
           import { mkdir, readFile, readdir, writeFile, stat } from "node:fs/promises";
           import path from "node:path";
+          import net from "node:net";
           import { spawn } from "node:child_process";
           import { chromium } from "playwright";
 
@@ -501,6 +502,8 @@ jobs:
             const worked = report.clicks.filter((c) => c.result === "works" || c.result === "asks for a field first").length;
             if (report.clicks.length) console.log("CLICKS: " + worked + " of " + report.clicks.length + " buttons pressed did something");
             for (const k of Object.keys(report.overflow)) console.log("WARN: " + k + ": the page scrolls sideways by " + report.overflow[k] + "px");
+            if (report.flowsError) console.log("WARN: " + report.flowsError);
+            for (const f of report.flows || []) console.log("BROWSER TEST item " + f.item + ": " + f.result);
             for (const f of fails) console.log("FAIL: " + f);
             if (report.server) {
               report.server.log = serverOut.split("\n").filter((l) => l.trim()).slice(-25);
@@ -518,7 +521,12 @@ jobs:
           // start isn't mistaken for a broken page.
           let url = null;
           let serverChild = null;
-          const SERVER_PORT = 4300 + Math.floor(Math.random() * 500);
+          // A port nobody is using, from the system (a random pick was once already taken: EADDRINUSE). Random only if that fails.
+          const SERVER_PORT = await new Promise((ok) => {
+            const s = net.createServer();
+            s.once("error", () => ok(4300 + Math.floor(Math.random() * 500)));
+            s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); });
+          });
           const SERVER_LIMIT = Number(process.env.SERVER_WAIT_MS) || 90000;
           const startServer = async () => {
             const env = Object.assign({}, process.env, { PORT: String(SERVER_PORT), HOST: "127.0.0.1", HOSTNAME: "127.0.0.1", BROWSER: "none", NODE_ENV: process.env.NODE_ENV || "production" });
@@ -1028,6 +1036,124 @@ jobs:
           };
 
           const VIEWS = [["desktop", 1280, 800, false], ["tablet", 820, 1100, false], ["phone", 390, 844, true]];
+          // The browser tests Ghost Code wrote for its checklist ("Done means" items), from ghost-checks.json: each runs in a new
+          // browser (signed in when the app has a login), step by step, and the first step that fails is said with its item number.
+          // A failing test is reported, not a broken page: the final report shows the item as not proven.
+          const CHECKS_FILE = "ghost-checks.json";
+          const stepSay = (s) => Object.keys(s).filter((k) => k !== "with").map((k) => k + (s[k] === true ? "" : " '" + String(s[k]).slice(0, 60) + "'")).join(" ");
+          const firstVisible = async (locators) => {
+            for (const l of locators) { const f = l.filter({ visible: true }).first(); if (await f.count().catch(() => 0)) return f; }
+            return null;
+          };
+          const textShows = async (page, t, ms) => {
+            for (const until = Date.now() + ms; ; await page.waitForTimeout(250)) {
+              if (await page.getByText(t).filter({ visible: true }).count().catch(() => 0)) return true;
+              if (Date.now() > until) return false;
+            }
+          };
+          const runStep = async (page, s) => {
+            if (typeof s.click === "string") {
+              const b = await firstVisible([...["button", "link", "tab", "checkbox", "menuitem"].map((role) => page.getByRole(role, { name: s.click })), page.getByText(s.click)]);
+              if (!b) return "couldn't find it on the page";
+              await b.click({ timeout: 3000 });
+              await page.waitForTimeout(WAIT * 500);
+              return null;
+            }
+            if (typeof s.fill === "string") {
+              // A box people type in or pick from, never a section that shares its label ("Title" on a heading area).
+              const box = page.locator("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable]:not([contenteditable=false])");
+              const f = await firstVisible([page.getByLabel(s.fill).and(box), page.getByPlaceholder(s.fill).and(box), page.getByRole("textbox", { name: s.fill }), page.getByRole("combobox", { name: s.fill }).and(box)]);
+              if (!f) return "no box with that label or placeholder";
+              if ((await f.evaluate((el) => el.tagName).catch(() => "")) === "SELECT") await f.selectOption({ label: String(s.with ?? "") }, { timeout: 3000 });
+              else await f.fill(String(s.with ?? ""), { timeout: 3000 });
+              return null;
+            }
+            if (typeof s.press === "string") { await page.keyboard.press(s.press); await page.waitForTimeout(WAIT * 500); return null; }
+            if (typeof s.see === "string") return (await textShows(page, s.see, 4000)) ? null : "not on the page";
+            if (typeof s.notSee === "string") { await page.waitForTimeout(WAIT * 800); return (await page.getByText(s.notSee).filter({ visible: true }).count().catch(() => 0)) ? "still on the page" : null; }
+            if (typeof s.go === "string") { await page.goto(new URL(s.go, url).href, { waitUntil: "load" }); await page.waitForTimeout(WAIT * 600); return null; }
+            if (s.reload === true) { await page.reload({ waitUntil: "load" }); await page.waitForTimeout(WAIT * 800); return null; }
+            if (typeof s.wait === "number") { await page.waitForTimeout(Math.min(3000, Math.max(0, s.wait))); return null; }
+            // Screens the first picture can't show (29 Nov 2026: a library card only there after a file is opened, an install
+            // prompt only there on a phone that offers to install): a test gets there and takes a picture of what it reached.
+            if (typeof s.upload === "string") {
+              if (typeof s.with !== "string") return "needs \"with\" (the file's text)";
+              const box = page.locator("input[type=file]").first();
+              if (!(await box.count().catch(() => 0))) return "no file box on the page";
+              const name = s.upload.slice(0, 120);
+              const ext = (name.split(".").pop() || "").toLowerCase();
+              const mimeType = { md: "text/markdown", markdown: "text/markdown", csv: "text/csv", json: "application/json", html: "text/html", svg: "image/svg+xml" }[ext] || "text/plain";
+              await box.setInputFiles({ name, mimeType, buffer: Buffer.from(s.with) });
+              await page.waitForTimeout(WAIT * 800);
+              return null;
+            }
+            if (typeof s.event === "string") {
+              if (s.event !== "beforeinstallprompt") return "only beforeinstallprompt can be sent (the browser's offer to install the app)";
+              await page.evaluate(() => {
+                const e = new Event("beforeinstallprompt", { cancelable: true });
+                e.prompt = async () => {};
+                e.userChoice = Promise.resolve({ outcome: "dismissed", platform: "web" });
+                window.dispatchEvent(e);
+              });
+              await page.waitForTimeout(WAIT * 600);
+              return null;
+            }
+            if (typeof s.shot === "string") {
+              report.flowShots = report.flowShots || [];
+              if (report.flowShots.length >= 3) return null; // at most 3 pictures from the tests
+              const name = "flow-" + (report.flowShots.length + 1);
+              const jpg = await page.screenshot({ type: "jpeg", quality: 60 });
+              await writeFile(path.join(OUT, name + ".jpg"), jpg);
+              await writeFile(path.join(OUT, name + ".thumb.jpg"), await thumbOf(page.context(), jpg));
+              report.flowShots.push({ name, label: s.shot.slice(0, 30) });
+              return null;
+            }
+            return "not a step this test knows (click, fill with, press, see, notSee, go, reload, wait, upload with, event, shot)";
+          };
+          const browserTests = async (browser) => {
+            const raw = await readFile(path.join(BASE, CHECKS_FILE), "utf8").catch(() => null);
+            if (raw === null) return;
+            let list;
+            try {
+              const j = JSON.parse(raw);
+              list = Array.isArray(j) ? j : j && j.checks;
+              if (!Array.isArray(list)) throw new Error('no "checks" list');
+            } catch (e) {
+              report.flowsError = CHECKS_FILE + " couldn't be read: " + String(e.message).split("\n")[0];
+              return;
+            }
+            report.flows = [];
+            for (const c of list.slice(0, 8)) {
+              const item = Number(c && c.item);
+              const forText = String((c && c.for) || "").slice(0, 200); // the item's own text: the test counts only for an item that says it
+              const steps = c && Array.isArray(c.steps) ? c.steps.slice(0, 15) : [];
+              if (!Number.isInteger(item) || item < 1 || !steps.length) { report.flows.push({ item: Number.isInteger(item) ? item : 0, result: "skipped (it needs an item number and a list of steps)", for: forText }); continue; }
+              const phone = c.size === "phone";
+              const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
+              const page = await context.newPage();
+              let result = "passed";
+              try {
+                await page.goto(url, { waitUntil: "load", timeout: 20000 });
+                await page.waitForTimeout(WAIT * 800);
+                // Signed in like a real user: the login test's account (a server keeps it), or a new sign-up (an app that keeps accounts in the browser).
+                if (report.login && report.login.result === "ok" && (await askingPassword(page)) && !(await logIn(page, CREDS.pass))) {
+                  await clickText(page, SIGNUP);
+                  await fillAuth(page, CREDS.pass);
+                  await submitAuth(page, SIGNUP);
+                }
+                for (let i = 0; i < steps.length; i++) {
+                  const s = steps[i] && typeof steps[i] === "object" ? steps[i] : {};
+                  const why = await Promise.race([runStep(page, s).catch((e) => String(e.message).split("\n")[0]), new Promise((r) => setTimeout(() => r("took longer than 15 seconds"), 15000))]);
+                  if (why) { result = "failed at step " + (i + 1) + " (" + stepSay(s) + "): " + why; break; }
+                }
+              } catch (e) {
+                result = "could not run (" + String(e.message).split("\n")[0] + ")";
+              }
+              report.flows.push({ item, result, for: forText });
+              await within(context.close().catch(() => null), 10000);
+            }
+          };
+
           const browser = await chromium.launch();
           let frozenPage = false; // a frozen page is frozen at every size: one report, no 20-second wait per size
           for (const [name, width, height, mobile] of VIEWS) {
@@ -1474,6 +1600,7 @@ jobs:
             if (scripts.cdp) await within(scripts.cdp.send("Debugger.disable").catch(() => null), 2000);
             await within(context.close().catch(() => null), 10000); // a frozen page can hold up closing
           }
+          if (url && !frozenPage) await browserTests(browser).catch((e) => { report.flowsError = "the browser tests could not run (" + String(e.message).split("\n")[0] + ")"; });
           await within(browser.close().catch(() => null), 10000);
           if (server) server.close();
           await finish();
