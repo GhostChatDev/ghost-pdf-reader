@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowRight, ChevronLeft, ChevronRight, Download, FileText, FolderOpen, Menu, MessageSquareText, Minus, Plus, Search, ShieldCheck, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, ChevronLeft, ChevronRight, Download, FileText, FolderOpen, ListTree, Menu, MessageSquareText, Minus, MoveHorizontal, Plus, RotateCw, Search, ShieldCheck, X } from 'lucide-react';
+import OutlinePanel from './components/OutlinePanel';
+import './reader-tools.css';
 import AskDocumentPanel from './components/AskDocumentPanel';
 import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
@@ -35,6 +37,11 @@ export default function App() {
   const [aiOpen, setAiOpen] = useState(false);
   const [askAfterImport, setAskAfterImport] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
+  const [rotation, setRotation] = useState(0);
+  const [fitToken, setFitToken] = useState(0);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [hitQuery, setHitQuery] = useState('');
+  const [pageInput, setPageInput] = useState('1');
   const active = documents.find((document) => document.id === activeId);
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
   const matches = matchingSnippets(active?.text ?? readableText, query);
@@ -45,11 +52,36 @@ export default function App() {
   function undoDrawing() { if (!strokes.length) return; const last = strokes[strokes.length - 1]; setRedoStack((current) => [...current, last]); setDrawings((current) => ({ ...current, [drawingKey]: strokes.slice(0, -1) })); }
   function redoDrawing() { if (!redoStack.length) return; const last = redoStack[redoStack.length - 1]; setDrawings((current) => ({ ...current, [drawingKey]: [...strokes, last] })); setRedoStack((current) => current.slice(0, -1)); }
 
+  const pageCount = active?.kind === 'pdf' ? active.pageCount : 1;
+  const goToPage = useCallback((value: number) => {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(1, Math.min(pageCount, Math.round(value)));
+    setPage(next); setSelected('');
+  }, [pageCount]);
+  const fitZoom = useCallback((value: number) => setZoom(Math.max(0.6, Math.min(2, Math.round(value * 100) / 100))), []);
+  useEffect(() => { setPageInput(String(page)); }, [page]);
+
   useEffect(() => {
-    function onKey(event: KeyboardEvent) { if (event.key === 'Escape') { setPanel(''); setSearchOpen(false); setLibraryOpen(false); } }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') { setPanel(''); setSearchOpen(false); setLibraryOpen(false); setOutlineOpen(false); return; }
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && active) { event.preventDefault(); setSearchOpen(true); return; }
+      if (event.ctrlKey || event.metaKey || event.altKey || !active) return;
+      if (event.key === '/') { event.preventDefault(); setSearchOpen(true); }
+      else if (active.kind !== 'pdf') return;
+      else if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); goToPage(page + 1); }
+      else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); goToPage(page - 1); }
+      else if (event.key === 'Home') { event.preventDefault(); goToPage(1); }
+      else if (event.key === 'End') { event.preventDefault(); goToPage(active.pageCount); }
+      else if (event.key === '+' || event.key === '=') setZoom((z) => Math.min(2, z + 0.2));
+      else if (event.key === '-') setZoom((z) => Math.max(0.6, z - 0.2));
+      else if (event.key.toLowerCase() === 'r') setRotation((r) => (r + 90) % 360);
+      else if (event.key.toLowerCase() === 'w') setFitToken((t) => t + 1);
+    }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [active, page, goToPage]);
 
   async function importFiles(files: FileList | File[]) {
     setError(''); setLoading(true); setPanel('');
@@ -64,7 +96,7 @@ export default function App() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'The file could not be opened.'); }
     finally { setLoading(false); if (inputRef.current) inputRef.current.value = ''; }
   }
-  function resetReader() { setPage(1); setZoom(1); setQuery(''); setPageText(''); setSelected(''); setSearchOpen(false); setAiAnswer(''); }
+  function resetReader() { setPage(1); setZoom(1); setQuery(''); setPageText(''); setSelected(''); setSearchOpen(false); setAiAnswer(''); setRotation(0); setHitQuery(''); setOutlineOpen(false); }
   function openDocument(id: string) { setActiveId(id); resetReader(); setLibraryOpen(false); }
   function closeDocument(id: string) {
     const remaining = documents.filter((document) => document.id !== id);
@@ -112,9 +144,9 @@ export default function App() {
         </section> : <>
           <div className="document-toolbar"><div className="document-title"><Mascot compact excited={Boolean(selected)} zoom={zoom} reading /><div><strong>{active.name}</strong><span>{active.file ? formatBytes(active.file.size) : 'Extracted document'} · {active.kind.toUpperCase()}</span></div></div><div className="document-actions"><button className="button quiet" onClick={() => setAiOpen(!aiOpen)}><MessageSquareText size={17} />{aiOpen ? 'Close AI' : 'Ask document'}</button><button className="button quiet" onClick={() => setPanel('export')}><Download size={17} />Save notes</button></div></div>
           {searchOpen && <div className="search-panel"><label className="search-field"><Search size={19} /><span className="visually-hidden">Search document text</span><input autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setSelected(''); }} placeholder="Search this document…" /><button className="icon-button" aria-label="Close search" onClick={() => { setSearchOpen(false); setQuery(''); }}><X size={18} /></button></label><span>{query ? `${matches.length}${matches.length === 30 ? '+' : ''} matching passages` : 'Type to show only matching text'}</span></div>}
-          <div className="page-toolbar">{active.kind === 'pdf' ? <div className="page-controls"><button className="icon-button" disabled={page <= 1} onClick={() => { setPage(page - 1); setSelected(''); }} aria-label="Previous page"><ChevronLeft size={19} /></button><span>Page <strong>{page}</strong> / {active.pageCount}</span><button className="icon-button" disabled={page >= active.pageCount} onClick={() => { setPage(page + 1); setSelected(''); }} aria-label="Next page"><ChevronRight size={19} /></button></div> : <span>EXTRACTED TEXT</span>}<span className="zoom-hint">Ctrl + scroll to zoom</span><div className="zoom-controls"><button className="icon-button" disabled={zoom <= 0.6} onClick={() => changeZoom(zoom - 0.2)} aria-label="Zoom out"><Minus size={17} /></button><span>{Math.round(zoom * 100)}%</span><button className="icon-button" disabled={zoom >= 2} onClick={() => changeZoom(zoom + 0.2)} aria-label="Zoom in"><Plus size={17} /></button></div></div>
+          <div className="page-toolbar">{active.kind === 'pdf' ? <div className="page-controls"><button className="icon-button" disabled={page <= 1} onClick={() => goToPage(page - 1)} aria-label="Previous page"><ChevronLeft size={19} /></button><form className="page-jump" onSubmit={(event) => { event.preventDefault(); goToPage(Number(pageInput)); }}><label><span className="visually-hidden">Page number</span><input inputMode="numeric" value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ''))} onBlur={() => goToPage(Number(pageInput) || page)} /></label><span>/ {active.pageCount}</span></form><button className="icon-button" disabled={page >= active.pageCount} onClick={() => goToPage(page + 1)} aria-label="Next page"><ChevronRight size={19} /></button><button className={`icon-button ${outlineOpen ? 'is-on' : ''}`} aria-pressed={outlineOpen} onClick={() => setOutlineOpen(!outlineOpen)} aria-label="Contents" title="Contents"><ListTree size={18} /></button><button className="icon-button" onClick={() => setRotation((rotation + 90) % 360)} aria-label="Rotate page" title="Rotate (R)"><RotateCw size={18} /></button><button className="icon-button" onClick={() => setFitToken(fitToken + 1)} aria-label="Fit to width" title="Fit width (W)"><MoveHorizontal size={18} /></button></div> : <span>EXTRACTED TEXT</span>}<span className="zoom-hint">Ctrl + scroll to zoom</span><div className="zoom-controls"><button className="icon-button" disabled={zoom <= 0.6} onClick={() => changeZoom(zoom - 0.2)} aria-label="Zoom out"><Minus size={17} /></button><span>{Math.round(zoom * 100)}%</span><button className="icon-button" disabled={zoom >= 2} onClick={() => changeZoom(zoom + 0.2)} aria-label="Zoom in"><Plus size={17} /></button></div></div>
           {active.kind === 'pdf' && <DrawingToolbar tool={tool} color={color} size={size} opacity={opacity} canUndo={strokes.length > 0} canRedo={redoStack.length > 0} hasStrokes={strokes.length > 0} onTool={(next) => { setTool(next); setSelected(''); }} onColor={setColor} onSize={setSize} onOpacity={setOpacity} onUndo={undoDrawing} onRedo={redoDrawing} onClear={() => updateStrokes([])} />}
-          {query ? <section className="filtered-text" aria-live="polite"><h2>Matching page text</h2>{matches.length ? matches.map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => { setPage(matchingPage(active.text, query, index)); setSelected(snippet); }}>{active.kind === 'pdf' ? `Page ${matchingPage(active.text, query, index)} · ` : ''}{snippet}</button>) : <div className="no-matches"><Search size={26} /><strong>No “{query}” in this document</strong><p>Try another word or close search to read the document.</p></div>}</section> : active.kind === 'pdf' ? <PdfViewer document={active} page={page} zoom={zoom} onText={changePageText} selected={selected} onSelect={setSelected} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onStrokes={updateStrokes} /> : <article className="text-reader" style={{ fontSize: `${zoom}em` }}>{(active.text || 'No readable text found.').split(/\n{2,}/).map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => setSelected(selected === snippet ? '' : snippet)}>{snippet}</button>)}</article>}
+          {query ? <section className="filtered-text" aria-live="polite"><h2>Matching page text</h2>{matches.length ? matches.map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => { setPage(matchingPage(active.text, query, index)); setSelected(snippet); if (active.kind === 'pdf') { setHitQuery(query); setQuery(''); } }}>{active.kind === 'pdf' ? `Page ${matchingPage(active.text, query, index)} · ` : ''}{snippet}</button>) : <div className="no-matches"><Search size={26} /><strong>No “{query}” in this document</strong><p>Try another word or close search to read the document.</p></div>}</section> : active.kind === 'pdf' ? <div className="pdf-layout">{outlineOpen && active.pdf && <OutlinePanel pdf={active.pdf} current={page} onPage={(next) => { goToPage(next); if (window.innerWidth < 760) setOutlineOpen(false); }} onClose={() => setOutlineOpen(false)} />}{hitQuery && <div className="hit-banner" role="status"><Search size={16} />Showing “{hitQuery}” on the page<button className="button quiet" onClick={() => setHitQuery('')}>Clear</button></div>}<PdfViewer document={active} page={page} zoom={zoom} rotation={rotation} query={hitQuery} fitToken={fitToken} onFitZoom={fitZoom} onText={changePageText} selected={selected} onSelect={setSelected} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onStrokes={updateStrokes} /></div> : <article className="text-reader" style={{ fontSize: `${zoom}em` }}>{(active.text || 'No readable text found.').split(/\n{2,}/).map((snippet, index) => <button key={index} className={selected === snippet ? 'text-passage selected' : 'text-passage'} onClick={() => setSelected(selected === snippet ? '' : snippet)}>{snippet}</button>)}</article>}
           {selected && <div className="highlight-toast" role="status">Pip found it! This passage is highlighted.</div>}
         </>}
       </main>
