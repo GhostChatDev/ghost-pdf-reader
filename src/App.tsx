@@ -47,8 +47,6 @@ export default function App() {
   const [designerOpen, setDesignerOpen] = useState(false);
   const [askAfterImport, setAskAfterImport] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [picking, setPicking] = useState(false);
-  const pickFile = (ask = false) => { if (ask) setAskAfterImport(true); setPicking(true); inputRef.current?.click(); };
   const [showIntro, setShowIntro] = useState(() => { try { return localStorage.getItem('pipreader.introSeen') !== '1'; } catch { return true; } });
   const finishIntro = () => { setShowIntro(false); try { localStorage.setItem('pipreader.introSeen', '1'); } catch { /* storage unavailable: intro shows again next visit */ } };
   const [aiAnswer, setAiAnswer] = useState('');
@@ -230,10 +228,9 @@ export default function App() {
         {!active ? <section className="welcome">
           <div className="mascot-hero home-cat"><Mascot /></div>
           <div className="welcome-copy"><p className="welcome-eyebrow visually-hidden">Meet Pip, your reading buddy</p><h1>Ask your PDF anything.</h1></div>
-          <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => pickFile()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
+          <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => inputRef.current?.click()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
           <p className="citation-note">Every answer points to its source page so you can check it. (Contracts, papers, manuals...)</p>
-          {picking && !loading && <p className="pick-note" role="status">Choose a file in the window that opened. Nothing is uploaded; it stays in this tab.</p>}
-          <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>More formats: MD, TXT, DOCX, CSV, XLSX, links</button><button className="other-formats" onClick={() => pickFile(true)} disabled={loading}><MessageSquareText size={16} />Open & ask Pip</button></div>
+          <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>More formats: MD, TXT, DOCX, CSV, XLSX, links</button><button className="other-formats" onClick={() => { setAskAfterImport(true); inputRef.current?.click(); }} disabled={loading}><MessageSquareText size={16} />Open & ask Pip</button></div>
           <section className="recent-reads" aria-label="Recent Reads"><h2>Recent Reads</h2>{documents.length ? null : <p>Nothing opened yet. Files you open in this tab appear here.</p>}</section>
           {documents.length > 0 && <section className="journey-card" aria-label="Continue your reading journey"><h2>Continue your reading journey</h2><ul>{documents.slice(0, 3).map((doc) => <li key={doc.id}><button className="journey-item" onClick={() => openDocument(doc.id)}><FileText size={20} /><span><strong>{doc.name}</strong><small>Page {doc.lastPage ?? 1} of {doc.pageCount}</small></span><ArrowRight size={18} /></button></li>)}</ul></section>}
         </section> : <>
