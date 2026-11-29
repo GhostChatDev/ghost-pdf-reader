@@ -60,7 +60,7 @@ try {
   await page.locator('input[type=file]').setInputFiles({ name: NAME, mimeType: 'application/pdf', buffer: twoPagePdf() });
   await page.getByRole('button', { name: 'Next page (reader bar)' }).waitFor();
   await page.getByRole('button', { name: 'Next page (reader bar)' }).click();
-  await page.getByLabel('Page 2').waitFor();
+  await page.getByLabel('Page 2', { exact: true }).waitFor();
   await page.getByRole('button', { name: '☆ Bookmark' }).click();
   await page.getByRole('button', { name: '★ Bookmarked' }).waitFor();
   await waitFor(async () => { const r = await storedRecords(page); return r.length === 1 && r[0].lastPage === 2 && r[0].bookmarks.includes(2); }, 'bookmark saved in IndexedDB');
@@ -70,7 +70,7 @@ try {
   await entry.waitFor({ timeout: 15000 });
   assert.match(await entry.innerText(), /Last page 2/);
   await entry.click();
-  await page.getByLabel('Page 2').waitFor();
+  await page.getByLabel('Page 2', { exact: true }).waitFor();
   await page.getByRole('button', { name: '★ Bookmarked' }).waitFor();
   console.log('PASS: the PDF is in the library after reload, at page 2, with its bookmark.');
 
