@@ -84,6 +84,30 @@ try {
   assert.equal((await storedRecords(page)).length, 0);
   console.log('PASS: the removed PDF is gone after reload and its stored copy is deleted.');
 
+  // Test 3: a stored copy that can't be reopened (like a locked PDF) is listed and can be removed.
+  const LOCKED = 'locked-test.pdf';
+  await page.evaluate((name) => new Promise((resolve, reject) => {
+    const req = indexedDB.open('pipreader-library', 1);
+    req.onsuccess = () => {
+      const tx = req.result.transaction('documents', 'readwrite');
+      tx.objectStore('documents').put({ id: 'locked-1', name, favorite: false, folder: 'General', bookmarks: [], lastPage: 1, order: 0, fileName: name, type: 'application/pdf', bytes: new TextEncoder().encode('not a readable pdf').buffer });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    };
+    req.onerror = () => reject(req.error);
+  }), LOCKED);
+  await page.reload();
+  const removeLocked = page.getByRole('button', { name: `Remove ${LOCKED} from this device` });
+  await removeLocked.waitFor({ timeout: 15000 });
+  assert.equal((await storedRecords(page)).length, 1, 'a locked copy is kept, not auto-deleted');
+  await removeLocked.click();
+  await waitFor(async () => (await storedRecords(page)).length === 0, 'locked stored copy deleted');
+  await page.reload();
+  await page.locator('.library-heading').waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.getByRole('button', { name: `Remove ${LOCKED} from this device` }).count(), 0, 'removed locked copy must not come back');
+  console.log('PASS: a locked stored copy is listed in the library and Remove deletes it.');
+
   assert.deepEqual(errors, [], `uncaught page errors: ${errors.join(' | ')}`);
 } catch (error) {
   console.log(`FAIL: ${error instanceof Error ? error.message : error}`);
