@@ -47,7 +47,7 @@ export function InstallPrompt() {
 
   return (
     <div className="install-prompt" role="complementary" aria-label="Install PipReader">
-      <img src={`${import.meta.env.BASE_URL}icon.jpg`} alt="" className="install-icon" />
+      <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="install-icon" />
       <div className="install-copy">
         <strong>Install PipReader</strong>
         {mode === 'ios' || (mode === 'idle' && isIOS) ? (
