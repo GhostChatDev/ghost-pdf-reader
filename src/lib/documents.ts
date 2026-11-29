@@ -2,10 +2,13 @@ import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { documentKey } from './storage';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 export type ReaderDocument = {
   id: string;
+  /** Instance id: unique per open, so a duplicate never shares the original's chat or strokes. */
+  instanceId: string;
   name: string;
   kind: 'pdf' | 'text';
   file?: File;
@@ -39,7 +42,7 @@ async function getOfficeText(file: File, extension: string) {
 
 export async function parseDocument(file: File, password?: string): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const id = crypto.randomUUID();
+  const id = documentKey(await file.arrayBuffer());
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
   if (extension === 'pdf') {
@@ -59,12 +62,12 @@ export async function parseDocument(file: File, password?: string): Promise<Read
       const content = await page.getTextContent();
       text += `Page ${pageNumber}\n${content.items.map((item) => ('str' in item ? item.str : '')).join(' ')}\n\n`;
     }
-    return { id, name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
+    return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
   }
   const text = extension === 'txt' || extension === 'csv'
     ? await file.text()
     : await getOfficeText(file, extension);
-  return { id, name: file.name, kind: 'text', text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
+  return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'text', text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
 }
 
 export async function fetchDocumentFromUrl(rawUrl: string, password?: string): Promise<ReaderDocument> {
