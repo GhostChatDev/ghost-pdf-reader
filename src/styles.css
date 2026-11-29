@@ -15,9 +15,6 @@
 @media(max-width:680px){.welcome-points{text-align:left}}
 @media(min-width:761px) and (max-width:1000px){.welcome{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.welcome-copy{max-width:32rem}.welcome-points{text-align:left}.mascot-hero{grid-row:1;min-height:220px}.mascot-hero .pip{width:200px}.mascot-dots{width:210px;height:210px}}
 @media(max-width:680px){.topbar{flex-wrap:wrap;height:auto;min-height:var(--topbar);padding:8px 12px}.brand{margin-right:auto}.search-toggle{margin-left:0}.topbar>.button{white-space:nowrap}.topbar .top-open{margin-left:0}.welcome{min-height:calc(100dvh - var(--topbar))}.page-toolbar{flex-wrap:wrap}}
-.theme-sepia{--bg:#f2e8d5;--surface:#f7efdf;--ink:#2d251e;--muted:#685b4e;--border:#d8cbb4}
-.theme-dark{--bg:#1d2120;--surface:#262b2a;--ink:#f3efe6;--muted:#b2ada3;--border:#3b4240}
-.theme-dark .topbar,.theme-dark .library,.theme-dark .page-toolbar,.theme-dark .drawing-toolbar,.theme-dark .import-dialog,.theme-dark .privacy-dialog,.theme-dark .export-dialog,.theme-dark .text-reader,.theme-dark .filtered-text{background:#262b2a;color:#f3efe6}
 @media print{.topbar,.library,.document-toolbar,.page-toolbar,.drawing-toolbar,.search-panel,.ai-panel{display:none!important}.workspace{display:block}.pdf-stage{height:auto;overflow:visible;margin:0}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 
@@ -28,8 +25,9 @@
 .library-filter{flex:0 0 44px;min-width:44px;min-height:44px;padding:0}
 .file-list{min-width:0}
 .file-list>li{min-width:0;display:flex;align-items:center;gap:2px}
-.file-open{min-width:0;flex:1 1 auto;overflow:hidden;text-align:left}
-.file-open>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-open{min-width:0;flex:1 1 100%;width:100%;max-width:100%;overflow:hidden;text-align:left}
+.file-open>span{min-width:0;max-width:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.library,.library>*{max-width:100%;min-width:0}
 .file-list>li>.icon-button{flex:0 0 32px;min-width:32px;min-height:44px;padding:0}
 .library-no-results{margin:12px 4px;padding:12px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:14px;line-height:1.45}
 @media(max-width:680px){.topbar{flex-wrap:wrap;height:auto;min-height:var(--topbar);padding-top:8px;padding-bottom:8px}.top-open{min-height:44px}.file-list>li>.icon-button{flex-basis:36px;min-width:36px}.library-filters input{min-height:44px}}
