@@ -195,27 +195,27 @@ export default function App() {
       <span className="private-label"><ShieldCheck size={16} />YOUR FILES STAY LOCAL</span>
       <button className="icon-button library-toggle" aria-label="Open library" onClick={() => setLibraryOpen(!libraryOpen)}><Menu size={22} /></button>
       <button className={`icon-button search-toggle ${searchOpen ? 'active' : ''}`} aria-label="Search document" disabled={!active} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} /></button>
-      <button className="button quiet" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button><LofiButton />
-      <button className="button quiet" onClick={() => setDesignerOpen(true)}>Design page</button>
-      <button className="button aqua top-open" onClick={() => setPanel('import')} disabled={loading}><Plus size={18} />Open PDF</button>
+      <button className="button aqua top-open" onClick={() => setPanel('import')} disabled={loading}>{loading ? 'Opening…' : 'Open PDF'}<ArrowRight size={18} /></button>
     </header>
 
     <div className="workspace">
       {libraryOpen && <button className="scrim" aria-label="Close library" onClick={() => setLibraryOpen(false)} />}
       <aside className={`library ${libraryOpen ? 'is-open' : ''}`} aria-label="Document library">
-        <div className="library-heading"><span>YOUR READING STACK</span><span className="count">{documents.length}</span></div>
+        <div className="library-divider" aria-hidden="true"><i /><Mascot compact /><i /></div>
+        <div className="library-heading"><span><small>LIBRARY</small><strong>Recent Documents</strong></span><span className="count">{documents.length}</span></div>
         <div className="library-filters" style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
           <input aria-label="Filter recent files" placeholder="Search recent…" value={libraryFilter} onChange={(e) => setLibraryFilter(e.target.value)} style={{ flex: 1, minHeight: 36, padding: '4px 8px', borderRadius: 8, border: '1px solid var(--border)' }} />
           <button type="button" className="button quiet library-filter" aria-label="Show favorite documents only" title="Show favorites only" onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly}>{favoritesOnly ? '★' : '☆'}</button>
         </div>
         {documents.length === 0 ? <div className="library-empty" role="status"><FileText size={25} /><p>Your PDFs and documents will appear here.</p></div> : <><ul className="file-list">{documents.filter((d) => (!favoritesOnly || d.favorite) && d.name.toLowerCase().includes(libraryFilter.trim().toLowerCase())).map((document) => <li key={document.id} className={document.id === activeId ? 'active' : ''}>
-          <button className="file-open" onClick={() => openDocument(document.id)}><FileText size={18} /><span>{document.name}<small>{document.kind === 'pdf' ? `${document.pageCount} pages` : 'Text document'}</small></span></button>
+          <button className="file-open" onClick={() => openDocument(document.id)}><b className="file-badge" aria-hidden="true">{document.kind === 'pdf' ? 'PDF' : document.kind.slice(0, 4).toUpperCase()}</b><span>{document.name}<small>{document.kind === 'pdf' ? `Page count: ${document.pageCount}` : 'Text document'}{document.id === activeId ? ' · Open now' : ` · Last page ${document.lastPage ?? 1}`}</small></span></button>
           <button className="icon-button" onClick={() => toggleFavorite(document.id)} aria-label={`Favorite ${document.name}`}>{document.favorite ? '★' : '☆'}</button>
           <button className="icon-button" onClick={() => renameDocument(document.id)} aria-label={`Rename ${document.name}`} title="Rename">✎</button>
           <button className="icon-button" onClick={() => duplicateDocument(document.id)} aria-label={`Duplicate ${document.name}`} title="Duplicate">⧉</button>
           <button className="icon-button close-file" onClick={() => closeDocument(document.id)} aria-label={`Close ${document.name}`}><X size={15} /></button>
         </li>)}</ul>{!documents.some((d) => (!favoritesOnly || d.favorite) && d.name.toLowerCase().includes(libraryFilter.trim().toLowerCase())) && <p className="library-no-results" role="status">{favoritesOnly ? 'No favorite documents match this filter.' : 'No documents match your search.'}</p>}</>}
-        <button className="add-more" onClick={() => setPanel('import')}><span><Plus size={20} />Add More</span><ArrowDownToLine size={23} /></button>
+        <button className="add-more" onClick={() => { setLibraryOpen(false); inputRef.current?.click(); }} disabled={loading}><span><Plus size={20} />Add More</span><ArrowDownToLine size={23} /></button>
+        <div className="library-tools"><button className="button quiet" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button><LofiButton /><button className="button quiet" onClick={() => setDesignerOpen(true)}>Design page</button></div>
         <button className="privacy-link" onClick={() => setPanel('privacy')}><ShieldCheck size={17} />Privacy, plainly explained<ArrowRight size={16} /></button>
       </aside>
 

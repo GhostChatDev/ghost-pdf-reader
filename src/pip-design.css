@@ -1,0 +1,7 @@
+/* PipReader reference-screen styles (photos 1-4) and motion. Loaded last. */
+
+/* Install prompt: centre the Install button and its label at every width */
+.install-actions{justify-content:center}
+.install-btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;background:var(--aqua);color:#fff;box-shadow:none;min-width:120px;width:auto;font-size:15px}
+.install-btn:hover{background:#0b7469}
+@media(max-width:1000px){.install-actions{display:flex;justify-content:center}.install-btn{width:100%;margin:0 auto}}
