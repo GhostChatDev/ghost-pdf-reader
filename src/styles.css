@@ -23,6 +23,17 @@
 
 /* Keep long unbroken document names inside the sidebar card. */
 .library{min-width:0}
+.library-filters{min-width:0}
+.library-filters input{min-width:0;width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--surface)}
+.library-filter{flex:0 0 44px;min-width:44px;min-height:44px;padding:0}
+.file-list{min-width:0}
+.file-list>li{min-width:0;display:flex;align-items:center;gap:2px}
+.file-open{min-width:0;flex:1 1 auto;overflow:hidden;text-align:left}
+.file-open>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-list>li>.icon-button{flex:0 0 32px;min-width:32px;min-height:44px;padding:0}
+.library-no-results{margin:12px 4px;padding:12px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:14px;line-height:1.45}
+@media(max-width:680px){.topbar{flex-wrap:wrap;height:auto;min-height:var(--topbar);padding-top:8px;padding-bottom:8px}.top-open{min-height:44px}.file-list>li>.icon-button{flex-basis:36px;min-width:36px}.library-filters input{min-height:44px}}
+
 .file-item{min-width:0;max-width:100%}
 .file-copy{min-width:0;flex:1}
 .file-copy strong{display:block;min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal}

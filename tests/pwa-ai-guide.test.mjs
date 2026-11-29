@@ -49,6 +49,22 @@ test('long file names wrap within sidebar cards', () => {
   assert.match(css, /\.file-item\{[^}]*max-width:100%/);
 });
 
+test('library search exposes empty and no-result states and accessible favorite filter', () => {
+  const app = fs.readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /className="library-no-results" role="status"/);
+  assert.match(app, /No documents match your search/);
+  assert.match(app, /aria-label="Show favorite documents only"/);
+  assert.match(app, /aria-pressed=\{favoritesOnly\}/);
+});
+
+test('Markdown is accepted and read as local text', () => {
+  const search = fs.readFileSync('src/lib/search.ts', 'utf8');
+  const documents = fs.readFileSync('src/lib/documents.ts', 'utf8');
+  assert.match(search, /'md', 'markdown'/);
+  assert.match(documents, /extension === 'md' \|\| extension === 'markdown'/);
+  assert.match(search, /Choose PDF, TXT, MD, DOCX, CSV or XLSX/);
+});
+
 test('service worker only caches safe same-origin GET responses', () => {
   const sw = fs.readFileSync('public/sw.js', 'utf8');
   assert.ok(sw.includes("request.method !== 'GET'"), 'does not cache mutations');
