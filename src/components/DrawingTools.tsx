@@ -79,7 +79,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
   }
   function panContainer(svg: SVGSVGElement, dx: number, dy: number) {
     if (onTwoFingerPan) onTwoFingerPan(dx, dy);
-    const stage = svg.closest('.pdf-stage, .continuous-scroll') as HTMLElement | null;
+    const stage = svg.closest('.pdf-stage, .continuous-scroll, .pdf-page-wrap, .reader-area') as HTMLElement | null;
     if (stage) {
       stage.scrollLeft -= dx;
       stage.scrollTop -= dy;
