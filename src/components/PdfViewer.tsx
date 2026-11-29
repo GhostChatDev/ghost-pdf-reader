@@ -11,20 +11,18 @@ type Props = { document: ReaderDocument; page: number; zoom: number; rotation: n
 
 export default function PdfViewer({ document, page, zoom, rotation, query, fitToken, onFitZoom, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const baseWidth = useRef(0);
+  const needle = query.trim().toLowerCase();
+  useEffect(() => {
+    if (!fitToken || !stageRef.current || !baseWidth.current) return;
+    onFitZoom((stageRef.current.clientWidth - 24) / baseWidth.current);
+  }, [fitToken, onFitZoom]);
   const [error, setError] = useState('');
   const [rendering, setRendering] = useState(true);
   const [items, setItems] = useState<TextItem[]>([]);
   const [pageWidth, setPageWidth] = useState(0);
   const [pageHeight, setPageHeight] = useState(0);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const baseWidth = useRef(0);
-  const needle = query.trim().toLowerCase();
-
-  // Fit width: measure the visible stage and the page at 100%, then report the zoom that fills it.
-  useEffect(() => {
-    if (!fitToken || !stageRef.current || !baseWidth.current) return;
-    onFitZoom((stageRef.current.clientWidth - 24) / baseWidth.current);
-  }, [fitToken, onFitZoom]);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +36,8 @@ export default function PdfViewer({ document, page, zoom, rotation, query, fitTo
         if (!active) return;
         const textItems = content.items.filter((item): item is PdfTextItem => 'str' in item && Boolean(item.str.trim()));
         onText(textItems.map((item) => item.str).join(' '));
-        const baseViewport = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
+        const turn = (pdfPage.rotate + rotation) % 360;
+        const baseViewport = pdfPage.getViewport({ scale: 1, rotation: turn });
         baseWidth.current = baseViewport.width;
         setItems(textItems.map((item) => {
           const transform = item.transform ?? [1, 0, 0, 1, 0, 0];
@@ -46,7 +45,7 @@ export default function PdfViewer({ document, page, zoom, rotation, query, fitTo
           const left = baseViewport.convertToViewportRectangle([x, y, x + (item.width ?? 0), y + (item.height ?? 10)]);
           return { text: item.str, left: Math.min(left[0], left[2]), top: Math.min(left[1], left[3]) - 2, width: Math.abs(left[2] - left[0]), height: Math.abs(left[3] - left[1]) + 4, fontSize: Math.max(8, Math.hypot(transform[2], transform[3])) };
         }));
-        const viewport = pdfPage.getViewport({ scale: zoom, rotation: (pdfPage.rotate + rotation) % 360 });
+        const viewport = pdfPage.getViewport({ scale: zoom, rotation: turn });
         setPageWidth(viewport.width); setPageHeight(viewport.height);
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
