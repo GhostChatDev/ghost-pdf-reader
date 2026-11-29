@@ -7,6 +7,7 @@ import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
 import ExportDialog from './components/ExportDialog';
 import ExportMarkedPage from './components/ExportMarkedPage';
+import PageDesigner from './components/PageDesigner';
 import { DrawingToolbar } from './components/DrawingTools';
 import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
@@ -36,6 +37,7 @@ export default function App() {
   const [drawings, setDrawings] = useState<Record<string, Stroke[]>>({});
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
+  const [designerOpen, setDesignerOpen] = useState(false);
   const [askAfterImport, setAskAfterImport] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
   const [rotation, setRotation] = useState(0);
@@ -121,6 +123,7 @@ export default function App() {
       <span className="private-label"><ShieldCheck size={16} />YOUR FILES STAY LOCAL</span>
       <button className="icon-button library-toggle" aria-label="Open library" onClick={() => setLibraryOpen(!libraryOpen)}><Menu size={22} /></button>
       <button className={`icon-button search-toggle ${searchOpen ? 'active' : ''}`} aria-label="Search document" disabled={!active} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} /></button>
+      <button className="button quiet" onClick={() => setDesignerOpen(true)}>Design page</button>
       <button className="button aqua top-open" onClick={() => setPanel('import')} disabled={loading}><Plus size={18} />Open PDF</button>
     </header>
 
