@@ -11,7 +11,7 @@ self.addEventListener('activate', (event) => {
 });
 
 function saveCopy(event, request, response) {
-  if (response.ok) {
+  if (response.ok && response.type === 'basic') {
     const copy = response.clone();
     event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
   }

@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "PipReader — PDF Reader & AI Studio",
+  "name": "PipReader — Private document reader",
   "short_name": "PipReader",
   "description": "A private, local-first PDF reader, AI study partner, and markup studio.",
   "start_url": "./",

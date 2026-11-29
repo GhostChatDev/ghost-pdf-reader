@@ -21,7 +21,7 @@ test('service worker caches app shell and uses network-first for navigation', ()
 
 test('AI setup guide is present in AskDocumentPanel', () => {
   const panel = fs.readFileSync('src/components/AskDocumentPanel.tsx', 'utf8');
-  assert.ok(panel.includes('How to set up AI'), 'guide summary present');
+  assert.ok(panel.includes('AI and app installation guide'), 'guide summary present');
   assert.ok(panel.includes('openrouter.ai'), 'mentions OpenRouter');
   assert.ok(panel.includes('OPENROUTER_API_KEY'), 'mentions the env var');
   assert.ok(panel.includes('never sent to the browser'), 'key safety note');
@@ -37,6 +37,20 @@ test('PWA install instructions are in App privacy dialog', () => {
 test('index.html links manifest and registers service worker', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   assert.ok(html.includes('manifest.webmanifest'), 'manifest link');
-  assert.ok(html.includes('serviceWorker'), 'sw registration');
+  const main = fs.readFileSync('src/main.tsx', 'utf8');
+  assert.ok(main.includes('serviceWorker'), 'sw registration');
   assert.ok(html.includes('theme-color'), 'theme meta');
+});
+
+test('long file names wrap within sidebar cards', () => {
+  const css = fs.readFileSync('src/styles.css', 'utf8');
+  assert.match(css, /\.file-copy strong\{[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /\.file-copy strong\{[^}]*word-break:break-word/);
+  assert.match(css, /\.file-item\{[^}]*max-width:100%/);
+});
+
+test('service worker only caches safe same-origin GET responses', () => {
+  const sw = fs.readFileSync('public/sw.js', 'utf8');
+  assert.ok(sw.includes("request.method !== 'GET'"), 'does not cache mutations');
+  assert.ok(sw.includes("response.ok && response.type === 'basic'"), 'does not cache errors or cross-origin responses');
 });
