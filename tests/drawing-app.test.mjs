@@ -110,6 +110,6 @@ test('3) Two-finger pinch with a drawing tool on zooms and scrolls without addin
 
   // Verify PdfViewer wires onPinchZoom to update reader zoom
   assert.match(pdfViewerSource, /onPinchZoom=/);
-  assert.match(drawingSource, /pointerType === 'pen'/);
+  assert.match(drawingSource, /pType === 'pen'/);
   assert.match(drawingSource, /touchPoints\.current\.delete\(event\.pointerId\)/);
 });
