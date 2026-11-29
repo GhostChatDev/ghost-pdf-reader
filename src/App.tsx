@@ -16,7 +16,7 @@ import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, fetchDocumentFromUrl, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
-import { documentKey, sessionGet, sessionSet } from './lib/storage';
+import { DRAWINGS_STORAGE_KEY, documentKey, localGet, saveAllDrawings, sessionGet, sessionSet } from './lib/storage';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
@@ -38,7 +38,7 @@ export default function App() {
   const [color, setColor] = useState('#172a26');
   const [size, setSize] = useState(6);
   const [opacity, setOpacity] = useState(0.85);
-  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>(() => sessionGet('pipreader.drawingsByDocument', {}));
+  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>(() => localGet(DRAWINGS_STORAGE_KEY, {}));
 
   const [viewMode, setViewMode] = useState<'single' | 'continuous' | 'two-page'>('single');
   const [showThumbnails, setShowThumbnails] = useState(false);
@@ -66,8 +66,17 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
   useEffect(() => {
-    sessionSet('pipreader.drawingsByDocument', drawings);
+    saveAllDrawings(drawings);
   }, [drawings]);
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === DRAWINGS_STORAGE_KEY && event.newValue) {
+        try { setDrawings(JSON.parse(event.newValue) as Record<string, Stroke[]>); } catch { /* ignore */ }
+      }
+    }
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const active = documents.find((document) => document.id === activeId);
   // Per-document reading memory: switching files resumes the last page and restores bookmarks.

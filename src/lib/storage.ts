@@ -22,4 +22,47 @@ export function sessionSet(key: string, value: unknown): void {
   try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
 }
 
+// Persistent on-device storage helpers for per-file, per-page drawings.
+// Drawings stay on the device across app restarts and tabs without leaving the device.
+export const DRAWINGS_STORAGE_KEY = 'pipreader.drawingsByDocument';
+
+export function localGet<T>(key: string, fallback: T): T {
+  try {
+    const localRaw = localStorage.getItem(key);
+    if (localRaw) return JSON.parse(localRaw) as T;
+    const sessionRaw = sessionStorage.getItem(key);
+    if (sessionRaw) return JSON.parse(sessionRaw) as T;
+    return fallback;
+  } catch { return fallback; }
+}
+
+export function localSet(key: string, value: unknown): void {
+  try {
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(key, serialized);
+    sessionStorage.setItem(key, serialized);
+  } catch { /* quota */ }
+}
+
+export function loadPageStrokes<T>(documentId: string, page: number, fallback: T): T {
+  if (!documentId) return fallback;
+  const pageKey = `${documentId}:${page}`;
+  try {
+    const perPageRaw = localStorage.getItem(`pipreader.drawings.${pageKey}`);
+    if (perPageRaw) return JSON.parse(perPageRaw) as T;
+  } catch { /* ignore */ }
+  const all = localGet<Record<string, T>>(DRAWINGS_STORAGE_KEY, {});
+  return all[pageKey] ?? fallback;
+}
+
+export function saveAllDrawings<T>(drawings: Record<string, T>): void {
+  localSet(DRAWINGS_STORAGE_KEY, drawings);
+  try {
+    for (const [pageKey, strokes] of Object.entries(drawings)) {
+      localStorage.setItem(`pipreader.drawings.${pageKey}`, JSON.stringify(strokes));
+    }
+  } catch { /* quota */ }
+}
+
+
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };
