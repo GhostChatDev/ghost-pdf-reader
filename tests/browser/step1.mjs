@@ -14,7 +14,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base);
   await page.getByRole('button', { name: 'Get Started' }).click();
-  await page.locator('[data-testid="file-input"]').setInputFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(md) });
+  await page.locator('input[type="file"]').setInputFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(md) });
 
   // Test 1: a real heading, not "# Hello Pip"
   await page.locator('[data-testid="markdown-view"], .text-reader').first().waitFor({ timeout: 10000 }).catch(() => {});
@@ -28,14 +28,14 @@ try {
   check(!(await page.locator('body').innerText()).includes('# Hello Pip'), 'raw "# Hello Pip" is not on the page');
 
   // Test 2: Add More opens the file picker on desktop
-  const addMore = page.locator('[data-testid="add-more"]');
+  const addMore = page.getByRole("button", { name: /Add More/ });
   await addMore.scrollIntoViewIfNeeded().catch(() => {});
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null),
     addMore.click().catch(() => {}),
   ]);
   check(Boolean(chooser), 'Add More opens the file picker at 1280px');
-  const leftOver = await page.locator('[data-testid="file-input"]').evaluate((el) => el.value);
+  const leftOver = await page.locator('input[type="file"]').evaluate((el) => el.value);
   check(leftOver === '', `Add More clears the previous selection so the same file can be picked again (value was "${leftOver}")`);
   check(errors.length === 0, `no uncaught page errors ${errors.join('|')}`);
 } finally {
