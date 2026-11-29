@@ -12,21 +12,21 @@ const manifest = JSON.parse(await readFile(new URL('../public/manifest.webmanife
 
 // --- Sidebar file card overflow guards (CSS classes: .file-item, .file-copy, .file-name) ---
 test('sidebar file card (.file-item) constrains long unbroken filenames', () => {
-  // file-item has max-width:100%, file-copy has min-width:0, file-name has overflow-wrap
-  assert.ok(baseCss.includes('.file-item') && baseCss.includes('max-width:100%'), '.file-item must have max-width:100%');
-  assert.ok(baseCss.includes('.file-copy') && baseCss.includes('min-width:0'), '.file-copy must have min-width:0');
+  const combinedCss = `${baseCss}\n${stylesCss}`;
+  assert.ok(combinedCss.includes('.file-item') && combinedCss.includes('max-width:100%'), '.file-item must have max-width:100%');
+  assert.ok(combinedCss.includes('.file-copy') && combinedCss.includes('min-width:0'), '.file-copy must have min-width:0');
 });
 
 test('file-name wraps long unbroken names', () => {
-  // Check for overflow-wrap or word-break on file-name or file-copy strong
-  const hasWrap = baseCss.includes('overflow-wrap:anywhere') || baseCss.includes('word-break:break-word');
+  const combinedCss = `${baseCss}\n${stylesCss}`;
+  const hasWrap = combinedCss.includes('overflow-wrap:anywhere') || combinedCss.includes('word-break:break-word');
   assert.ok(hasWrap, 'must have overflow-wrap:anywhere or word-break:break-word');
 });
 
 // --- Mobile install banner ---
 test('mobile install banner wraps on small screens', () => {
-  const mobileBlock = baseCss.slice(baseCss.indexOf('@media(max-width:600px)'));
-  assert.ok(mobileBlock.includes('flex-wrap:wrap'), 'mobile install-banner must wrap');
+  const mobileBlock = stylesCss.slice(stylesCss.lastIndexOf('@media(max-width:1000px)'));
+  assert.ok(mobileBlock.includes('flex-wrap:wrap') && mobileBlock.includes('.install-actions{flex:1 1 100%;width:100%}'), 'mobile install-prompt must wrap actions onto a full-width row');
 });
 
 // --- PipReader naming ---
@@ -53,8 +53,12 @@ test('documents.ts routes MD files to text parsing', () => {
   assert.ok(documentsTs.includes("extension === 'md' || extension === 'markdown'"), 'must check for md/markdown extension');
 });
 
-test('accept attribute includes md extension', () => {
-  assert.ok(documentsTs.includes('.md'), 'accept must include .md');
+test('accept attribute includes md extension', async () => {
+  const { accept } = await import('../src/lib/search.ts').then((m) => ({
+    accept: m.extensions.map((ext) => `.${ext}`).join(','),
+  }));
+  assert.ok(documentsTs.includes('extensions.map((extension) => `.${extension}`).join'), 'documents.ts derives accept from extensions');
+  assert.ok(accept.includes('.md'), 'accept must include .md');
 });
 
 // --- styles.css overflow guard ---
