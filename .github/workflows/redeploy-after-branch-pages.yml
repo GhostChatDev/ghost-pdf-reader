@@ -1,0 +1,40 @@
+# Why this exists: GitHub Pages is set to "Deploy from a branch", so GitHub publishes the raw
+# repository (index.html pointing at /src/main.tsx, which a browser can't run = blank page).
+# "Publish built reader" deploys the real build, but it finishes BEFORE the branch publish,
+# which then overwrites it. This workflow runs when the branch publish is done (page_build)
+# and deploys the built app again, so the built version is the one that stays live.
+name: Redeploy built reader after branch publish
+on:
+  page_build:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-redeploy
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy built app
+        id: deployment
+        uses: actions/deploy-pages@v4
