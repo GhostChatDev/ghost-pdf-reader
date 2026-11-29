@@ -13,4 +13,6 @@
 .ask-first{min-height:52px;width:auto;max-width:100%}
 .welcome-privacy{margin-top:12px !important;font-size:14px !important;max-width:46ch}
 @media(max-width:680px){.welcome-points{text-align:left}}
+@media(min-width:761px) and (max-width:1000px){.welcome{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.welcome-copy{max-width:32rem}.welcome-points{text-align:left}.mascot-hero{grid-row:1;min-height:220px}.mascot-hero .pip{width:200px}.mascot-dots{width:210px;height:210px}}
+@media(max-width:680px){.topbar{flex-wrap:wrap;height:auto;min-height:var(--topbar);padding:8px 12px}.brand{margin-right:auto}.search-toggle{margin-left:0}.topbar>.button{white-space:nowrap}.topbar .top-open{margin-left:0}.welcome{min-height:calc(100dvh - var(--topbar))}.page-toolbar{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
