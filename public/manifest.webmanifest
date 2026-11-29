@@ -1,13 +1,17 @@
 {
-  "name": "Ghost Reader",
-  "short_name": "Ghost Reader",
-  "description": "A private, local-first document reader with PDF drawing tools.",
+  "id": "./",
+  "name": "PipReader — Private document reader",
+  "short_name": "PipReader",
+  "description": "A private, local-first PDF reader, AI study partner, and markup studio.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101412",
-  "theme_color": "#101412",
+  "orientation": "any",
+  "background_color": "#F7F2E7",
+  "theme_color": "#0E8A7D",
+  "categories": ["productivity", "education", "utilities"],
   "icons": [
+    { "src": "./ghost.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "./icon.jpg", "sizes": "1024x1024", "type": "image/jpeg", "purpose": "any" },
     { "src": "./icon.jpg", "sizes": "1024x1024", "type": "image/jpeg", "purpose": "maskable" }
   ]

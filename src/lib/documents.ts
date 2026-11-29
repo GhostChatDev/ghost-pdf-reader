@@ -64,7 +64,7 @@ export async function parseDocument(file: File, password?: string): Promise<Read
     }
     return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
   }
-  const text = extension === 'txt' || extension === 'csv'
+  const text = extension === 'txt' || extension === 'md' || extension === 'markdown' || extension === 'csv'
     ? await file.text()
     : await getOfficeText(file, extension);
   return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'text', text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };

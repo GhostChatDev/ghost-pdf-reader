@@ -1,4 +1,4 @@
-const CACHE = 'ghost-reader-v3';
+const CACHE = 'pipreader-v4';
 // Relative to this worker's location, so the cache list works at / and under /ghost-pdf-reader/.
 const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon.jpg'];
 
@@ -11,7 +11,7 @@ self.addEventListener('activate', (event) => {
 });
 
 function saveCopy(event, request, response) {
-  if (response.ok) {
+  if (response.ok && response.type === 'basic') {
     const copy = response.clone();
     event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
   }
