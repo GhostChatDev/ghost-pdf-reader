@@ -47,7 +47,7 @@ export default function App() {
   const [designerOpen, setDesignerOpen] = useState(false);
   const [askAfterImport, setAskAfterImport] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [showIntro, setShowIntro] = useState(() => { try { return localStorage.getItem('pipreader.introSeen') !== '1'; } catch { return true; } });
+  const [showIntro, setShowIntro] = useState(() => { try { return false && localStorage.getItem('pipreader.introSeen') !== '1'; } catch { return true; } });
   const finishIntro = () => { setShowIntro(false); try { localStorage.setItem('pipreader.introSeen', '1'); } catch { /* storage unavailable: intro shows again next visit */ } };
   const [aiAnswer, setAiAnswer] = useState('');
   const [rotation, setRotation] = useState(0);
