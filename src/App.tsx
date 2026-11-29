@@ -17,8 +17,15 @@ import { accept, fetchDocumentFromUrl, formatBytes, matchingPage, matchingSnippe
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
 import { DRAWINGS_STORAGE_KEY, loadDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { deleteDocument, loadLibrary, saveDocument, saveMeta, STORAGE_PROBLEM } from './lib/libraryStore';
+import type { StoredMeta } from './lib/libraryStore';
+import { createWriteQueue, matchHeld } from './lib/librarySync';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
+
+function metaOf(doc: { id: string; name: string; favorite?: boolean; folder?: string; bookmarks?: number[]; lastPage?: number }, order: number): StoredMeta {
+  return { id: doc.id, name: doc.name, favorite: Boolean(doc.favorite), folder: doc.folder ?? 'General', bookmarks: doc.bookmarks ?? [], lastPage: doc.lastPage ?? 1, order };
+}
 
 export default function App() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +81,68 @@ export default function App() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  // On-device library (IndexedDB): restore on start, then keep every change in sync.
+  const [restored, setRestored] = useState(false);
+  const storedMeta = useRef<Map<string, string>>(new Map());
+  const storageWarned = useRef(false);
+  const storageBroken = useRef(false);
+  // All storage jobs run one after another, so a slow first write can't land after a later update or delete.
+  const enqueue = useRef(createWriteQueue()).current;
+  // Stored copies that could not be reopened (e.g. password-protected PDFs): kept, never auto-deleted.
+  const heldRecords = useRef<Array<StoredMeta & { fileName: string; size: number }>>([]);
+  const warnStorage = useCallback(() => {
+    storageBroken.current = true;
+    if (storageWarned.current) return;
+    storageWarned.current = true;
+    setError(STORAGE_PROBLEM);
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    loadLibrary().then(async (records) => {
+      const restoredDocs: ReaderDocument[] = [];
+      for (const record of records) {
+        try {
+          const file = new File([record.bytes], record.fileName, { type: record.type });
+          const parsed = await parseDocument(file);
+          restoredDocs.push({ ...parsed, id: record.id, name: record.name, favorite: record.favorite, folder: record.folder, bookmarks: record.bookmarks, lastPage: Math.min(Math.max(1, record.lastPage), parsed.pageCount) });
+          storedMeta.current.set(record.id, JSON.stringify(metaOf(record, record.order)));
+        } catch {
+          // Can't reopen without the user (password-protected): keep the stored copy and its state.
+          heldRecords.current.push({ ...metaOf(record, record.order), fileName: record.fileName, size: record.bytes.byteLength });
+        }
+      }
+      if (cancelled) return;
+      if (heldRecords.current.length) setError(`Kept on this device but locked: ${heldRecords.current.map((r) => r.name).join(', ')}. Open it again with its password to resume where you left off.`);
+      setDocuments((current) => [...restoredDocs, ...current.filter((doc) => !restoredDocs.some((r) => r.id === doc.id))]);
+    }).catch(() => { if (!cancelled) warnStorage(); }).finally(() => { if (!cancelled) setRestored(true); });
+    return () => { cancelled = true; };
+  }, [warnStorage]);
+  useEffect(() => {
+    if (!restored) return;
+    const ids = new Set(documents.map((doc) => doc.id));
+    // Deletes always run, even after a storage failure, so a removed file never comes back.
+    for (const id of Array.from(storedMeta.current.keys())) {
+      if (!ids.has(id)) { storedMeta.current.delete(id); enqueue(() => deleteDocument(id)).catch(warnStorage); }
+    }
+    documents.forEach((doc, order) => {
+      const meta = metaOf(doc, order);
+      const json = JSON.stringify(meta);
+      const previous = storedMeta.current.get(doc.id);
+      if (previous === json) return;
+      storedMeta.current.set(doc.id, json);
+      if (previous !== undefined) { enqueue(() => saveMeta(meta)).catch(warnStorage); return; }
+      if (!doc.file || storageBroken.current) { storedMeta.current.delete(doc.id); return; }
+      const file = doc.file;
+      enqueue(async () => {
+        const bytes = await file.arrayBuffer();
+        // Removed while its bytes were being read: don't write it back.
+        if (!storedMeta.current.has(doc.id)) return;
+        await saveDocument({ ...meta, fileName: file.name, type: file.type, bytes });
+        if (!storedMeta.current.has(doc.id)) await deleteDocument(doc.id);
+      }).catch(() => { storedMeta.current.delete(doc.id); warnStorage(); });
+    });
+  }, [documents, restored, warnStorage]);
 
   const active = documents.find((document) => document.id === activeId);
   // Per-document reading memory: switching files resumes the last page and restores bookmarks.
@@ -144,7 +213,15 @@ export default function App() {
   async function importFiles(files: FileList | File[]) {
     setError(''); setLoading(true); setPanel('');
     try {
-      const { imported, errors } = await importEach(Array.from(files), (file) => parseDocument(file, pdfPassword || undefined));
+      const { imported: parsedDocs, errors } = await importEach(Array.from(files), (file) => parseDocument(file, pdfPassword || undefined));
+      // A held (password-protected) stored copy opened again: resume its saved state, no second copy.
+      const imported = parsedDocs.map((doc) => {
+        const held = doc.file ? matchHeld(heldRecords.current, doc.file.name, doc.file.size) : undefined;
+        if (!held) return doc;
+        heldRecords.current = heldRecords.current.filter((r) => r !== held);
+        storedMeta.current.set(held.id, '');
+        return { ...doc, id: held.id, name: held.name, favorite: held.favorite, folder: held.folder, bookmarks: held.bookmarks, lastPage: Math.min(Math.max(1, held.lastPage), doc.pageCount) };
+      });
       if (imported.length) {
         imported.forEach((doc) => sessionSet(`pipreader.pos.${doc.id}`, 1));
         setDocuments((current) => [...current, ...imported]);
@@ -250,7 +327,7 @@ export default function App() {
           <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => inputRef.current?.click()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
           <p className="citation-note">Every answer points to its source page so you can check it. (Contracts, papers, manuals...)</p>
           <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>More formats: MD, TXT, DOCX, CSV, XLSX, links</button><button className="other-formats" onClick={() => { setAskAfterImport(true); inputRef.current?.click(); }} disabled={loading}><MessageSquareText size={16} />Open & ask Pip</button></div>
-          <section className="recent-reads" aria-label="Recent Reads"><h2>Recent Reads</h2>{documents.length ? null : <p>Nothing opened yet. Files you open in this tab appear here.</p>}</section>
+          <section className="recent-reads" aria-label="Recent Reads"><h2>Recent Reads</h2>{documents.length ? null : <p>Nothing opened yet. Files you open are kept on this device and appear here.</p>}</section>
           {documents.length > 0 && <section className="journey-card" aria-label="Continue your reading journey"><h2>Continue your reading journey</h2><ul>{documents.slice(0, 3).map((doc) => <li key={doc.id}><button className="journey-item" onClick={() => openDocument(doc.id)}><FileText size={20} /><span><strong>{doc.name}</strong><small>Page {doc.lastPage ?? 1} of {doc.pageCount}</small></span><ArrowRight size={18} /></button></li>)}</ul></section>}
         </section> : <>
           <div className="document-toolbar"><div className="document-title"><Mascot compact excited={Boolean(selected)} zoom={zoom} reading /><div><strong>{active.name}</strong><span>{active.file ? formatBytes(active.file.size) : 'Extracted document'} · {active.kind.toUpperCase()}{active.bookmarks?.length ? ` · Saved p. ${active.bookmarks.join(', ')}` : ''}</span></div></div><div className="document-actions"><span className="page-nav"><button className="icon-button page-nav-btn" disabled={page <= 1} onClick={() => goToPage(page - 1)} aria-label="Previous page (reader bar)"><ChevronLeft size={18} /></button><span className="page-badge" aria-label={`Page ${page}`}>P. {page}</span><button className="icon-button page-nav-btn" disabled={page >= pageCount} onClick={() => goToPage(page + 1)} aria-label="Next page (reader bar)"><ChevronRight size={18} /></button></span><button className="button ask-pip" onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><MessageSquareText size={17} />{aiOpen ? 'Close Pip' : 'Ask Pip'}</button><button className="button quiet" onClick={toggleBookmark}>{active.bookmarks?.includes(page) ? '★ Bookmarked' : '☆ Bookmark'}</button><button className="button quiet" onClick={() => window.print()}>Print</button><button className="button quiet" onClick={() => setPanel('export')}><Download size={17} />Save notes</button></div></div>
@@ -265,7 +342,7 @@ export default function App() {
 
     <InstallPrompt />
     {panel === 'import' && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPanel(''); }}><section className="import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title"><button className="icon-button modal-close" onClick={() => setPanel('')} aria-label="Close import dialog" autoFocus><X size={20} /></button><Mascot compact /><h2 id="import-title">Bring Pip a document</h2><p>Your files are read privately in this tab. Nothing is uploaded.</p><div className="format-list"><span>PDF</span><span>TXT</span><span>MD</span><span>DOCX</span><span>CSV</span><span>XLSX</span></div><label style={{ display: 'block', width: '100%', marginBottom: 8, textAlign: 'left', fontSize: 14 }}>Optional PDF password<input type="password" value={pdfPassword} onChange={(e) => setPdfPassword(e.target.value)} placeholder="Only if password-protected" style={{ width: '100%', minHeight: 40, marginTop: 4, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)' }} /></label><button className="button aqua choose-files" onClick={() => inputRef.current?.click()}><FolderOpen size={18} />Choose files</button><form onSubmit={(e) => { e.preventDefault(); void importFromUrl(); }} style={{ display: 'flex', gap: 6, width: '100%', marginTop: 10 }}><input type="url" value={sharedUrl} onChange={(e) => setSharedUrl(e.target.value)} placeholder="Or paste a direct https:// PDF link" aria-label="Shared document link" style={{ flex: 1, minHeight: 40, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)' }} /><button type="submit" className="button quiet" disabled={loading || !sharedUrl.trim()}>Open link</button></form><small>Maximum 25 MB per file · No sign-up</small></section></div>}
-    {panel === 'privacy' && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPanel(''); }}><section className="privacy-dialog" role="dialog" aria-modal="true" aria-labelledby="privacy-title"><button className="icon-button modal-close" onClick={() => setPanel('')} aria-label="Close privacy notice" autoFocus><X size={20} /></button><ShieldCheck size={35} /><h2 id="privacy-title">Privacy, plainly.</h2><h3>Your documents</h3><p>PDF, TXT, Markdown, DOCX, CSV and XLSX files are parsed in your browser. They are not sent to our server, saved in an account or retained after this tab closes.</p><h3>Notes and downloads</h3><p>Notes exist only while the export dialog is open. A TXT or PDF file downloads only when you press its Download button. There are no ads, ad timers or ad gates.</p><h3>Document AI</h3><p>AI is optional and sends only selected text or relevant document excerpts to the server when you press an AI action. The server forwards those excerpts to the configured OpenRouter model. No OpenRouter key is included in the browser app. Do not ask AI about confidential documents unless you accept this processing.</p><h3>Install as an app (PWA)</h3><p>PipReader is a Progressive Web App. On Chrome, Edge or Android: tap the browser's install icon or the "Install" prompt in the app. On iPhone/iPad Safari: tap Share → "Add to Home Screen". Once installed, the reader opens full-screen and works offline for files already loaded in the tab. AI features always need an internet connection.</p><h3>Connect AI (operator setup)</h3><p>To enable Ask document: 1) Create an OpenRouter account at openrouter.ai and add credits. 2) Set environment variables <code>OPENROUTER_API_KEY</code> and optionally <code>OPENROUTER_MODEL</code> (default: <code>openai/gpt-4o-mini</code>) on your server or in a <code>.env</code> file. 3) Start with <code>npm start</code> (serves app + AI route) or <code>npm run dev</code> (Vite dev server includes the AI route). No key is ever sent to the browser.</p><h3>Before a public launch</h3><p>The operator must publish contact and retention details, configure hosting and rate limits, and assess consent requirements for any future analytics or advertising provider.</p></section></div>}
+    {panel === 'privacy' && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPanel(''); }}><section className="privacy-dialog" role="dialog" aria-modal="true" aria-labelledby="privacy-title"><button className="icon-button modal-close" onClick={() => setPanel('')} aria-label="Close privacy notice" autoFocus><X size={20} /></button><ShieldCheck size={35} /><h2 id="privacy-title">Privacy, plainly.</h2><h3>Your documents</h3><p>PDF, TXT, Markdown, DOCX, CSV and XLSX files are parsed in your browser. They are not sent to our server or saved in an account. So your library is still here after a refresh, each opened file and its reading state (name, favourite, folder, bookmarks, last page) are kept in this browser's own storage (IndexedDB) on this device. Closing a document in the library deletes its stored copy.</p><h3>Notes and downloads</h3><p>Notes exist only while the export dialog is open. A TXT or PDF file downloads only when you press its Download button. There are no ads, ad timers or ad gates.</p><h3>Document AI</h3><p>AI is optional and sends only selected text or relevant document excerpts to the server when you press an AI action. The server forwards those excerpts to the configured OpenRouter model. No OpenRouter key is included in the browser app. Do not ask AI about confidential documents unless you accept this processing.</p><h3>Install as an app (PWA)</h3><p>PipReader is a Progressive Web App. On Chrome, Edge or Android: tap the browser's install icon or the "Install" prompt in the app. On iPhone/iPad Safari: tap Share → "Add to Home Screen". Once installed, the reader opens full-screen and works offline for files already loaded in the tab. AI features always need an internet connection.</p><h3>Connect AI (operator setup)</h3><p>To enable Ask document: 1) Create an OpenRouter account at openrouter.ai and add credits. 2) Set environment variables <code>OPENROUTER_API_KEY</code> and optionally <code>OPENROUTER_MODEL</code> (default: <code>openai/gpt-4o-mini</code>) on your server or in a <code>.env</code> file. 3) Start with <code>npm start</code> (serves app + AI route) or <code>npm run dev</code> (Vite dev server includes the AI route). No key is ever sent to the browser.</p><h3>Before a public launch</h3><p>The operator must publish contact and retention details, configure hosting and rate limits, and assess consent requirements for any future analytics or advertising provider.</p></section></div>}
     {designerOpen && <PageDesigner onClose={() => setDesignerOpen(false)} />}
     {aiOpen && active && <AskDocumentPanel key={active.id} document={active} selected={selected} onClose={() => setAiOpen(false)} onPage={(next) => { setPage(next); setQuery(''); setSelected(''); }} onAnswer={setAiAnswer} />}
     {panel === 'export' && active && <ExportDialog document={active} page={page} initialNotes={aiAnswer} onClose={() => setPanel('')} />}
