@@ -190,3 +190,4 @@ test('3) Two-finger pinch with the pen on zooms and scrolls without adding a str
   assert.match(pdfViewerSource, /onPinchZoom=/);
 });
 
+
