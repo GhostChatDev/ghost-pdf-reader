@@ -1,102 +1,107 @@
-// On-device library: files, drawings and edits live in this browser's IndexedDB.
-// Nothing in this module touches the network. Clearing site data removes it all.
-export type StoredDocument = {
+// On-device library: imported files, reading state and drawings live in this
+// browser's IndexedDB. This module has no network code; nothing here is ever
+// sent to a server. Clearing site data removes everything.
+import type { Stroke } from './storage';
+
+export const DB_NAME = 'pipreader-library';
+const DB_VERSION = 1;
+const FILES = 'files';
+const DRAWINGS = 'drawings';
+
+export type StoredFile = {
   id: string;
   name: string;
   type: string;
-  bytes: ArrayBuffer;
+  blob: Blob;
+  addedAt: number;
   favorite?: boolean;
   folder?: string;
   bookmarks?: number[];
   lastPage?: number;
-  addedAt: number;
 };
 
-const DB_NAME = 'pipreader';
-const DB_VERSION = 1;
-export const DOCUMENT_STORE = 'documents';
-export const DRAWING_STORE = 'drawings';
-
-let opening: Promise<IDBDatabase> | null = null;
-
-export function localDbAvailable(): boolean {
-  return typeof indexedDB !== 'undefined';
-}
+let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
-  if (!localDbAvailable()) return Promise.reject(new Error('This browser has no on-device storage (IndexedDB).'));
-  if (!opening) {
-    opening = new Promise((resolve, reject) => {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB is not available in this browser.'));
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
         const db = request.result;
-        if (!db.objectStoreNames.contains(DOCUMENT_STORE)) db.createObjectStore(DOCUMENT_STORE, { keyPath: 'id' });
-        if (!db.objectStoreNames.contains(DRAWING_STORE)) db.createObjectStore(DRAWING_STORE);
+        if (!db.objectStoreNames.contains(FILES)) db.createObjectStore(FILES, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(DRAWINGS)) db.createObjectStore(DRAWINGS);
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => { opening = null; reject(request.error ?? new Error('On-device storage could not be opened.')); };
+      request.onerror = () => { dbPromise = null; reject(request.error ?? new Error('The on-device library could not be opened.')); };
     });
   }
-  return opening;
+  return dbPromise;
 }
 
-function run<T>(store: string, mode: IDBTransactionMode, action: (objects: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+function run<T>(store: string, mode: IDBTransactionMode, action: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   return openDb().then((db) => new Promise<T | undefined>((resolve, reject) => {
-    const transaction = db.transaction(store, mode);
-    const request = action(transaction.objectStore(store));
-    transaction.oncomplete = () => resolve(request ? request.result : undefined);
-    transaction.onerror = () => reject(transaction.error ?? new Error('On-device storage failed.'));
-    transaction.onabort = () => reject(transaction.error ?? new Error('On-device storage was full or blocked.'));
+    const tx = db.transaction(store, mode);
+    const request = action(tx.objectStore(store));
+    tx.oncomplete = () => resolve(request ? request.result : undefined);
+    tx.onerror = () => reject(tx.error ?? new Error('The on-device library could not be saved.'));
+    tx.onabort = () => reject(tx.error ?? new Error('The on-device library ran out of space.'));
   }));
 }
 
-export async function listStoredDocuments(): Promise<StoredDocument[]> {
-  const all = await run<StoredDocument[]>(DOCUMENT_STORE, 'readonly', (store) => store.getAll() as IDBRequest<StoredDocument[]>);
-  return (all ?? []).sort((a, b) => a.addedAt - b.addedAt);
+export async function listFiles(): Promise<StoredFile[]> {
+  const all = (await run<StoredFile[]>(FILES, 'readonly', (s) => s.getAll())) ?? [];
+  return all.sort((a, b) => a.addedAt - b.addedAt);
 }
 
-export async function putStoredDocument(document: StoredDocument): Promise<void> {
-  await run(DOCUMENT_STORE, 'readwrite', (store) => store.put(document));
+export async function putFile(record: StoredFile): Promise<void> {
+  await run(FILES, 'readwrite', (s) => s.put(record));
 }
 
-/** Update only the small metadata fields (name, favorite, folder, bookmarks, last page). */
-export async function updateStoredDocument(id: string, changes: Partial<Omit<StoredDocument, 'id' | 'bytes'>>): Promise<void> {
+/** Update reading state (favourite, bookmarks, last page, name) without rewriting the file bytes' identity. */
+export async function updateFileMeta(id: string, meta: Partial<Omit<StoredFile, 'id' | 'blob'>>): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(DOCUMENT_STORE, 'readwrite');
-    const store = transaction.objectStore(DOCUMENT_STORE);
-    const request = store.get(id);
-    request.onsuccess = () => { if (request.result) store.put({ ...request.result, ...changes, id }); };
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
+    const tx = db.transaction(FILES, 'readwrite');
+    const store = tx.objectStore(FILES);
+    const get = store.get(id);
+    get.onsuccess = () => { if (get.result) store.put({ ...get.result, ...meta, id }); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }
 
-export async function deleteStoredDocument(id: string): Promise<void> {
-  await run(DOCUMENT_STORE, 'readwrite', (store) => store.delete(id));
-  const drawings = await loadStoredDrawings<unknown>();
-  const keys = Object.keys(drawings).filter((key) => key.startsWith(`${id}:`));
-  if (keys.length) await run(DRAWING_STORE, 'readwrite', (store) => { keys.forEach((key) => store.delete(key)); });
+export async function deleteFile(id: string): Promise<void> {
+  await run(FILES, 'readwrite', (s) => s.delete(id));
+  const all = await loadAllDrawings();
+  const stale = Object.keys(all).filter((key) => key.startsWith(`${id}:`));
+  if (stale.length) await run(DRAWINGS, 'readwrite', (s) => { stale.forEach((key) => s.delete(key)); });
 }
 
-export async function loadStoredDrawings<T>(): Promise<Record<string, T>> {
+export async function putPageDrawings(pageKey: string, strokes: Stroke[]): Promise<void> {
+  if (!pageKey) return;
+  await run(DRAWINGS, 'readwrite', (s) => (strokes.length ? s.put(strokes, pageKey) : s.delete(pageKey)));
+}
+
+export async function loadAllDrawings(): Promise<Record<string, Stroke[]>> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const result: Record<string, T> = {};
-    const transaction = db.transaction(DRAWING_STORE, 'readonly');
-    const cursor = transaction.objectStore(DRAWING_STORE).openCursor();
-    cursor.onsuccess = () => { const at = cursor.result; if (at) { result[String(at.key)] = at.value as T; at.continue(); } };
-    transaction.oncomplete = () => resolve(result);
-    transaction.onerror = () => reject(transaction.error);
+    const out: Record<string, Stroke[]> = {};
+    const tx = db.transaction(DRAWINGS, 'readonly');
+    const cursor = tx.objectStore(DRAWINGS).openCursor();
+    cursor.onsuccess = () => {
+      const c = cursor.result;
+      if (c) { out[String(c.key)] = c.value as Stroke[]; c.continue(); }
+    };
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
   });
 }
 
-export async function saveStoredPageDrawings<T>(pageKey: string, strokes: T[]): Promise<void> {
-  if (!pageKey) return;
-  await run(DRAWING_STORE, 'readwrite', (store) => (strokes.length ? store.put(strokes, pageKey) : store.delete(pageKey)));
-}
-
-/** Rebuild a File from stored bytes so the normal parser can reopen it after a refresh. */
-export function storedToFile(document: StoredDocument): File {
-  return new File([document.bytes], document.name, { type: document.type });
+/** Copy drawings saved by older versions (localStorage) into IndexedDB once. */
+export async function migrateDrawings(legacy: Record<string, Stroke[]>): Promise<Record<string, Stroke[]>> {
+  const current = await loadAllDrawings();
+  const missing = Object.entries(legacy).filter(([key, value]) => !(key in current) && Array.isArray(value) && value.length);
+  if (missing.length) await run(DRAWINGS, 'readwrite', (s) => { missing.forEach(([key, value]) => s.put(value, key)); });
+  return { ...Object.fromEntries(missing), ...current };
 }
