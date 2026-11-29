@@ -88,6 +88,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     <h2 id="ask-title">Ask this document</h2>
     <p>{document.name}</p>
     <p>Optional AI sends excerpts to the server and its configured OpenRouter model. It may miss context or make mistakes. Check the source before relying on an answer.</p>
+    <details className="ai-guide"><summary>How to set up AI (operator guide)</summary><ol><li>Create an account at <strong>openrouter.ai</strong> and add credits.</li><li>Set <code>OPENROUTER_API_KEY</code> (and optionally <code>OPENROUTER_MODEL</code>, default <code>openai/gpt-4o-mini</code>) as environment variables on your server, or in a <code>.env</code> file for local development.</li><li>Run <code>npm start</code> for production or <code>npm run dev</code> for development. Both serve the <code>/api/ask-document</code> route.</li><li>The API key stays on the server; it is never sent to the browser. Only document excerpts are sent, and only after you tick the consent box.</li></ol></details>
     <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
     {!chunks.length && <p role="status">No readable text. A scanned PDF needs OCR before AI can use it.</p>}
     <form onSubmit={(event) => { event.preventDefault(); if (!busy && consent && question.trim() && chunks.length) void ask('question'); }}>
