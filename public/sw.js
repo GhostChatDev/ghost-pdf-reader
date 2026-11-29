@@ -1,6 +1,7 @@
 const CACHE = 'ghost-reader-v3';
+// Paths relative to where the worker lives, so it works at the site root and under /ghost-pdf-reader/.
+const SCOPE = new URL('./', self.location.href).pathname;
 const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon.jpg'];
-const HOME = new URL('./', self.location.href).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
@@ -22,11 +23,11 @@ function saveCopy(event, request, response) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith(`${SCOPE}api/`) || url.pathname.startsWith('/api/')) return;
   event.respondWith(fetch(request).then((response) => saveCopy(event, request, response)).catch(async () => {
     const cached = await caches.match(request);
     if (cached) return cached;
-    if (request.mode === 'navigate') return (await caches.match(HOME)) || Response.error();
+    if (request.mode === 'navigate') return (await caches.match(SCOPE)) || Response.error();
     return Response.error();
   }));
 });
