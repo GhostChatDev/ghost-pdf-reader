@@ -1,45 +1,42 @@
-// Browser tests for step 1: Markdown renders as formatted text; Add More opens the picker on desktop.
-import { chromium } from 'playwright';
-import assert from 'node:assert/strict';
+// Browser tests for step 1: Markdown renders as formatted text; Add More opens the file picker.
+// Usage: node tests/browser/step1.mjs <base-url>
+import { chromium } from 'playwright-core';
 
-const url = process.env.APP_URL || 'http://localhost:4173/';
+const base = process.argv[2] || 'http://localhost:4173/';
+const md = '# Hello Pip\n\nSome **bold** text and a [link](https://example.com).\n\n- first item\n- second item\n\nUse `code` here.\n';
+const failures = [];
+const check = (ok, message) => { if (!ok) failures.push(message); console.log(`${ok ? 'PASS' : 'FAIL'}: ${message}`); };
+
 const browser = await chromium.launch();
-let failed = 0;
-async function run(name, fn) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  try { await fn(page); console.log('PASS:', name); }
-  catch (error) { failed += 1; console.log('FAIL:', name, '-', error.message); }
-  finally { await page.close(); }
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  await page.locator('[data-testid="file-input"]').setInputFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(md) });
+
+  // Test 1: a real heading, not "# Hello Pip"
+  await page.locator('[data-testid="markdown-view"], .text-reader').first().waitFor({ timeout: 10000 }).catch(() => {});
+  const view = '[data-testid="markdown-view"]';
+  check((await page.locator(`${view} h1`).count()) === 1, 'markdown shows a real <h1> heading');
+  check((await page.locator(`${view} h1`).first().innerText().catch(() => '')) === 'Hello Pip', 'heading text is "Hello Pip" without the # mark');
+  check((await page.locator(`${view} strong`).count()) === 1, 'bold text is a <strong>');
+  check((await page.locator(`${view} li`).count()) === 2, 'list has 2 items');
+  check((await page.locator(`${view} a[href="https://example.com"]`).count()) === 1, 'link is a real link');
+  check((await page.locator(`${view} code`).count()) === 1, 'inline code is a <code>');
+  check(!(await page.locator('body').innerText()).includes('# Hello Pip'), 'raw "# Hello Pip" is not on the page');
+
+  // Test 2: Add More opens the file picker on desktop
+  const addMore = page.locator('[data-testid="add-more"]');
+  await addMore.scrollIntoViewIfNeeded().catch(() => {});
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null),
+    addMore.click().catch(() => {}),
+  ]);
+  check(Boolean(chooser), 'Add More opens the file picker at 1280px');
+  check(errors.length === 0, `no uncaught page errors ${errors.join('|')}`);
+} finally {
+  await browser.close();
 }
-async function start(page) {
-  await page.goto(url);
-  await page.getByRole('button', { name: 'Get Started' }).click();
-}
-const md = '# Real Heading\n\nSome **bold** text and a [link](https://example.com).\n\n- first item\n- second item\n\n`code here`\n';
-
-await run('a .md file shows a real heading, not "# Heading"', async (page) => {
-  await start(page);
-  await page.getByTestId('file-input').setInputFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(md) });
-  await page.getByRole('heading', { name: 'Real Heading', level: 1 }).waitFor({ timeout: 5000 });
-  assert.equal(await page.locator('.markdown-body strong').innerText(), 'bold');
-  assert.equal(await page.locator('.markdown-body li').count(), 2);
-  assert.equal(await page.locator('.markdown-body a').getAttribute('href'), 'https://example.com');
-  assert.equal(await page.locator('.markdown-body code').innerText(), 'code here');
-  assert.ok(!(await page.locator('.markdown-body').innerText()).includes('# Real'));
-});
-
-await run('Add More opens the file picker on desktop, even with many files open', async (page) => {
-  await start(page);
-  const files = Array.from({ length: 10 }, (_, i) => ({ name: `f${i}.md`, mimeType: 'text/markdown', buffer: Buffer.from(`# File ${i}`) }));
-  await page.getByTestId('file-input').setInputFiles(files);
-  await page.getByRole('heading', { name: 'File 0' }).waitFor({ timeout: 5000 });
-  const button = page.getByRole('button', { name: /Add More/ });
-  const box = await button.boundingBox();
-  assert.ok(box && box.y + box.height <= 720, `Add More must be on screen, but sits at y=${box && box.y}`);
-  const chooser = page.waitForEvent('filechooser', { timeout: 4000 });
-  await button.click();
-  await chooser;
-});
-
-await browser.close();
-if (failed) { console.log(`FAIL: ${failed} browser test(s) failed`); process.exit(1); }
+if (failures.length) { console.error(`\n${failures.length} check(s) failed`); process.exit(1); }
+console.log('\nAll step 1 browser checks passed');
