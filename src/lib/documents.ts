@@ -12,6 +12,10 @@ export type ReaderDocument = {
   text: string;
   pdf?: pdfjs.PDFDocumentProxy;
   pageCount: number;
+  favorite?: boolean;
+  folder?: string;
+  bookmarks?: number[];
+  lastPage?: number;
 };
 import { extensions, fileProblem } from './search';
 export { extensions, matchingPage, matchingSnippets } from './search';
@@ -33,24 +37,52 @@ async function getOfficeText(file: File, extension: string) {
   }).join('\n\n');
 }
 
-export async function parseDocument(file: File): Promise<ReaderDocument> {
+export async function parseDocument(file: File, password?: string): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
   const id = crypto.randomUUID();
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
   if (extension === 'pdf') {
-    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    let pdf: pdfjs.PDFDocumentProxy;
+    try {
+      pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), password: password || undefined }).promise;
+    } catch (error) {
+      const err = error as { name?: string; code?: number; message?: string };
+      if (err?.name === 'PasswordException' || /password/i.test(err?.message ?? '')) {
+        throw new Error(password ? 'Access denied: incorrect PDF password.' : 'This PDF is password-protected. Enter its password in the Open dialog to unlock it.');
+      }
+      throw error;
+    }
     let text = '';
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       text += `Page ${pageNumber}\n${content.items.map((item) => ('str' in item ? item.str : '')).join(' ')}\n\n`;
     }
-    return { id, name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages };
+    return { id, name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
   }
   const text = extension === 'txt' || extension === 'csv'
     ? await file.text()
     : await getOfficeText(file, extension);
-  return { id, name: file.name, kind: 'text', text, pageCount: 1 };
+  return { id, name: file.name, kind: 'text', text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
+}
+
+export async function fetchDocumentFromUrl(rawUrl: string, password?: string): Promise<ReaderDocument> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error('Enter a valid http:// or https:// link to a document.');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('Only http:// and https:// shared links are supported.');
+  }
+  const response = await fetch(parsed.toString());
+  if (!response.ok) throw new Error(`Could not download shared link (HTTP ${response.status}).`);
+  const blob = await response.blob();
+  const pathName = parsed.pathname.split('/').filter(Boolean).pop() || 'shared-document.pdf';
+  const fileName = pathName.includes('.') ? pathName : `${pathName}.pdf`;
+  const file = new File([blob], fileName, { type: blob.type || 'application/pdf' });
+  return parseDocument(file, password);
 }
 
