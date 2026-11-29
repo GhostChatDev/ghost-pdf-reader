@@ -19,3 +19,12 @@ A flat screenshot of one desktop web document-reader app screen, no device frame
 ```text
 A square app icon filling the whole square edge to edge, one simple friendly original line-drawn ghost symbol with two small round eyes and a softly scalloped lower edge, pale sage green #B8D8B0 on a solid deep charcoal green #191F1C background, flat vector style, centered with generous even margins, no text, no rounded corners, no border, no shadow, no watermark.
 ```
+
+## design/pipreader-mobile-reference.jpg
+- Picture made 2026-11-29 with Nano Banana 2 Lite (google/gemini-3.1-flash-lite-image), aspect 9:16
+- Cost: $0.04
+- Prompt, word for word:
+
+```text
+A flat screenshot of one mobile PDF reader app screen, no device frame, no hands. Top header bar with a compact brand mark on the left, a search icon, and a rounded deep teal primary action button on the right. Below the header, a centered friendly vector cat mascot with dark brown outlines holding a small paper page. A prominent central upload card with a thin terracotta line frame, a teal upload arrow icon, and clean geometric layout blocks. At the bottom, a rounded dark charcoal recent-reads drawer card with a small book icon and a coral notification badge. Editorial flat vector illustration and clean mobile UI style, prioritizing clear screen layout, spacing, hierarchy, and visual style over exact small text. Colors: warm cream background #F7F2E7, deep teal #0E8A7D, soft sage teal #A3C9C4, warm coral red #E65C4F, dark charcoal #2D3130, and warm paper #EFE9DC. Even flat studio lighting, centered vertical 9:16 mobile framing, no device bezel, no hands, no tiny dense body paragraphs, no watermark, no border.
+```
