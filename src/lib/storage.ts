@@ -1,12 +1,11 @@
 // Stable document key derived from content, not a random UUID.
 // The same file re-opened in the same session produces the same key, so
 // annotations and chat history can be matched to it.
-export function documentKey(bytes: ArrayBuffer | { file?: File | null }): string {
-  const source = bytes instanceof ArrayBuffer ? bytes : bytes.file;
-  const view = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(0);
+export function documentKey(bytes: ArrayBuffer): string {
+  const view = new Uint8Array(bytes);
   let hash = 5381;
   for (let i = 0; i < view.length; i++) hash = ((hash << 5) + hash + view[i]) >>> 0;
-  return source && !(source instanceof ArrayBuffer) ? `${source.name}:${source.size}:${hash.toString(36)}` : hash.toString(36);
+  return hash.toString(36);
 }
 
 // Session-scoped storage helpers. Data lives only for the lifetime of this tab,
@@ -20,6 +19,288 @@ export function sessionGet<T>(key: string, fallback: T): T {
 
 export function sessionSet(key: string, value: unknown): void {
   try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
+}
+
+// Persistent on-device storage helpers for per-file, per-page drawings.
+// Drawings stay on the device across app restarts and tabs without leaving the device.
+export const DRAWINGS_STORAGE_KEY = 'pipreader.drawingsByDocument';
+
+export function localGet<T>(key: string, fallback: T): T {
+  try {
+    const localRaw = localStorage.getItem(key);
+    if (localRaw) return JSON.parse(localRaw) as T;
+    const sessionRaw = sessionStorage.getItem(key);
+    if (sessionRaw) return JSON.parse(sessionRaw) as T;
+    return fallback;
+  } catch { return fallback; }
+}
+
+export function localSet(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* quota */ }
+}
+
+export function loadDrawings<T = Stroke[]>(): Record<string, T> {
+  return localGet<Record<string, T>>(DRAWINGS_STORAGE_KEY, {});
+}
+
+export function savePageDrawings<T = Stroke[]>(pageKey: string, strokes: T): Record<string, T> {
+  if (!pageKey) return loadDrawings<T>();
+  const latest = loadDrawings<T>();
+  const merged = { ...latest, [pageKey]: strokes };
+  localSet(DRAWINGS_STORAGE_KEY, merged);
+  return merged;
+}
+
+export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): Record<string, T> {
+  const latest = loadDrawings<T>();
+  const merged = { ...latest, ...drawings };
+  localSet(DRAWINGS_STORAGE_KEY, merged);
+  return merged;
+}
+
+
+export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
+export type PointerDevice = 'pen' | 'mouse' | 'touch';
+export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice };
+export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice };
+
+export function strokeSegmentWidth(stroke: Pick<Stroke, 'tool' | 'size' | 'pointerType'>, previous: StrokePoint, current: StrokePoint): number {
+  const isStylus = stroke.pointerType === 'pen' || previous.pointerType === 'pen' || current.pointerType === 'pen';
+  const pressureSensitive = (stroke.tool === 'pen' || stroke.tool === 'pencil') && (isStylus || (!stroke.pointerType && !previous.pointerType && !current.pointerType && (previous.pressure !== 0.5 || current.pressure !== 0.5)));
+  if (!pressureSensitive) return stroke.size;
+  const avgPressure = Math.max(0.05, Math.min(1, (previous.pressure + current.pressure) / 2));
+  return Number((stroke.size * (0.45 + avgPressure * 1.15)).toFixed(2));
+}
+
+// Pure state-machine engine powering DrawingLayer pointer events (1-finger/stylus draw,
+// 2-finger pinch-to-zoom and drag-to-scroll without leaving a mark, and stylus palm rejection).
+export type DrawingEngineState = {
+  draft: Stroke | null;
+  erased: Set<string>;
+  drawing: boolean;
+  activePointerId: number | null;
+  stylusActiveUntil: number;
+  activeStylusPointers: Set<number>;
+  touchPoints: Map<number, { clientX: number; clientY: number }>;
+  pinchState: { dist: number; midX: number; midY: number } | null;
+  isGesture: boolean;
+};
+
+export function createDrawingEngineState(): DrawingEngineState {
+  return {
+    draft: null,
+    erased: new Set(),
+    drawing: false,
+    activePointerId: null,
+    stylusActiveUntil: 0,
+    activeStylusPointers: new Set(),
+    touchPoints: new Map(),
+    pinchState: null,
+    isGesture: false,
+  };
+}
+
+export function normalizePointerType(raw: string, pressure: number): PointerDevice {
+  if (raw === 'pen') return 'pen';
+  if (raw === 'touch') return 'touch';
+  if (raw === 'mouse') return pressure > 0 && pressure !== 0.5 && pressure !== 1 ? 'pen' : 'mouse';
+  return pressure > 0 && pressure !== 0.5 ? 'pen' : 'mouse';
+}
+
+export type DrawingPointerEventInput = {
+  pointerId: number;
+  pointerType: string;
+  pressure: number;
+  clientX: number;
+  clientY: number;
+  box?: { left: number; top: number; width: number; height: number };
+  now?: number;
+};
+
+export type DrawingEngineConfig = {
+  width: number;
+  height: number;
+  tool: DrawingTool;
+  color: string;
+  size: number;
+  opacity: number;
+  strokes: Stroke[];
+  onChange: (strokes: Stroke[]) => void;
+  onPinchZoom?: (scaleRatio: number) => void;
+  onTwoFingerPan?: (dx: number, dy: number) => void;
+  promptNote?: () => string | null;
+};
+
+function getTwoTouches(touchPoints: Map<number, { clientX: number; clientY: number }>) {
+  const pts = Array.from(touchPoints.values());
+  if (pts.length < 2) return null;
+  const [a, b] = pts;
+  return {
+    dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+    midX: (a.clientX + b.clientX) / 2,
+    midY: (a.clientY + b.clientY) / 2,
+  };
+}
+
+function toStrokePoint(ev: DrawingPointerEventInput, pType: PointerDevice, width: number, height: number): StrokePoint {
+  const box = ev.box ?? { left: 0, top: 0, width, height };
+  const safeW = box.width || width || 1;
+  const safeH = box.height || height || 1;
+  const pressure = pType === 'pen' ? (ev.pressure > 0 ? ev.pressure : 0.5) : 0.5;
+  return {
+    x: (ev.clientX - box.left) * width / safeW,
+    y: (ev.clientY - box.top) * height / safeH,
+    pressure,
+    pointerType: pType,
+  };
+}
+
+function nearStroke(p: StrokePoint, stroke: Stroke) {
+  const radius = Math.max(12, stroke.size);
+  return stroke.points.some((item) => Math.hypot(item.x - p.x, item.y - p.y) <= radius);
+}
+
+function cancelActiveStroke(state: DrawingEngineState) {
+  state.drawing = false;
+  state.activePointerId = null;
+  state.draft = null;
+  state.erased = new Set();
+}
+
+export function handleDrawingPointerDown(
+  state: DrawingEngineState,
+  ev: DrawingPointerEventInput,
+  cfg: DrawingEngineConfig
+): { prevented: boolean; captured: boolean } {
+  if (cfg.tool === 'select') return { prevented: false, captured: false };
+  const pType = normalizePointerType(ev.pointerType, ev.pressure);
+  const now = ev.now ?? Date.now();
+  if (pType === 'pen') {
+    state.activeStylusPointers.add(ev.pointerId);
+    state.stylusActiveUntil = now + 800;
+    if (state.drawing && state.activePointerId !== null && state.activePointerId !== ev.pointerId) {
+      cancelActiveStroke(state);
+    }
+    state.touchPoints.clear();
+    state.pinchState = null;
+    state.isGesture = false;
+  } else if (pType === 'touch') {
+    if (state.activeStylusPointers.size > 0 || now < state.stylusActiveUntil) {
+      return { prevented: true, captured: false };
+    }
+    state.touchPoints.set(ev.pointerId, { clientX: ev.clientX, clientY: ev.clientY });
+    if (state.touchPoints.size >= 2) {
+      state.isGesture = true;
+      cancelActiveStroke(state);
+      state.pinchState = getTwoTouches(state.touchPoints);
+      return { prevented: true, captured: true };
+    }
+    if (state.isGesture) return { prevented: false, captured: false };
+  }
+  state.drawing = true;
+  state.activePointerId = ev.pointerId;
+  const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
+  if (cfg.tool === 'eraser') {
+    state.erased = new Set(cfg.strokes.filter((s) => nearStroke(p, s)).map((s) => s.id));
+  } else if (cfg.tool === 'note') {
+    state.drawing = false;
+    state.activePointerId = null;
+    const text = cfg.promptNote ? cfg.promptNote() : (typeof window !== 'undefined' ? window.prompt('Sticky note text:') : null);
+    if (text && text.trim()) {
+      cfg.onChange([...cfg.strokes, { id: crypto.randomUUID(), tool: 'note', color: cfg.color, size: cfg.size, opacity: cfg.opacity, points: [p], noteText: text.trim(), pointerType: pType }]);
+    }
+  } else {
+    const baseSize = cfg.tool === 'pencil' ? Math.max(2, cfg.size * 0.6) : cfg.tool === 'marker' ? cfg.size * 1.5 : cfg.size;
+    state.draft = { id: crypto.randomUUID(), tool: cfg.tool, color: cfg.color, size: baseSize, opacity: cfg.tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType };
+  }
+  return { prevented: true, captured: true };
+}
+
+export function handleDrawingPointerMove(
+  state: DrawingEngineState,
+  ev: DrawingPointerEventInput,
+  cfg: DrawingEngineConfig
+): { prevented: boolean; panDelta?: { dx: number; dy: number } } {
+  const pType = normalizePointerType(ev.pointerType, ev.pressure);
+  const now = ev.now ?? Date.now();
+  if (pType === 'pen') {
+    state.stylusActiveUntil = now + 800;
+  } else if (pType === 'touch') {
+    if (state.activeStylusPointers.size > 0 || now < state.stylusActiveUntil) return { prevented: false };
+    if (state.touchPoints.has(ev.pointerId)) {
+      state.touchPoints.set(ev.pointerId, { clientX: ev.clientX, clientY: ev.clientY });
+    }
+    if (state.touchPoints.size >= 2) {
+      if (state.drawing) cancelActiveStroke(state);
+      state.isGesture = true;
+      const nextPinch = getTwoTouches(state.touchPoints);
+      const prevPinch = state.pinchState;
+      let panDelta: { dx: number; dy: number } | undefined;
+      if (nextPinch && prevPinch) {
+        const dx = nextPinch.midX - prevPinch.midX;
+        const dy = nextPinch.midY - prevPinch.midY;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          cfg.onTwoFingerPan?.(dx, dy);
+          panDelta = { dx, dy };
+        }
+        if (prevPinch.dist > 8 && nextPinch.dist > 8) {
+          const ratio = nextPinch.dist / prevPinch.dist;
+          if (Math.abs(ratio - 1) > 0.015) {
+            cfg.onPinchZoom?.(ratio);
+            state.pinchState = nextPinch;
+            return { prevented: true, panDelta };
+          }
+        }
+        state.pinchState = { ...prevPinch, midX: nextPinch.midX, midY: nextPinch.midY };
+      } else if (nextPinch) {
+        state.pinchState = nextPinch;
+      }
+      return { prevented: true, panDelta };
+    }
+    if (state.isGesture) return { prevented: false };
+  }
+  if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return { prevented: false };
+  const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
+  if (cfg.tool === 'eraser') {
+    const hits = cfg.strokes.filter((s) => !state.erased.has(s.id) && nearStroke(p, s)).map((s) => s.id);
+    if (hits.length) state.erased = new Set([...state.erased, ...hits]);
+  } else if (state.draft) {
+    state.draft = { ...state.draft, points: [...state.draft.points, p] };
+  }
+  return { prevented: false };
+}
+
+export function handleDrawingPointerUp(
+  state: DrawingEngineState,
+  ev: DrawingPointerEventInput,
+  cfg: DrawingEngineConfig
+): void {
+  const pType = normalizePointerType(ev.pointerType, ev.pressure);
+  const now = ev.now ?? Date.now();
+  if (pType === 'pen') {
+    state.activeStylusPointers.delete(ev.pointerId);
+    state.stylusActiveUntil = now + 800;
+  } else if (pType === 'touch') {
+    state.touchPoints.delete(ev.pointerId);
+    if (state.touchPoints.size < 2) state.pinchState = null;
+    if (state.isGesture) {
+      if (state.touchPoints.size === 0) state.isGesture = false;
+      cancelActiveStroke(state);
+      return;
+    }
+  }
+  if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return;
+  state.drawing = false;
+  state.activePointerId = null;
+  if (cfg.tool === 'eraser') {
+    cfg.onChange(cfg.strokes.filter((s) => !state.erased.has(s.id)));
+  } else if (state.draft && state.draft.points.length > 1) {
+    cfg.onChange([...cfg.strokes, state.draft]);
+  }
+  state.draft = null;
+  state.erased = new Set();
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };

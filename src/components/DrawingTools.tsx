@@ -1,9 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brush, Eraser, Highlighter, MousePointer2, Redo2, Trash2, Undo2 } from 'lucide-react';
 
-export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
-export type StrokePoint = { x: number; y: number; pressure: number };
-export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string };
+import {
+  createDrawingEngineState,
+  handleDrawingPointerDown,
+  handleDrawingPointerMove,
+  handleDrawingPointerUp,
+  strokeSegmentWidth,
+} from '../lib/storage';
+import type { DrawingEngineConfig, DrawingTool, PointerDevice, Stroke, StrokePoint } from '../lib/storage';
+export {
+  createDrawingEngineState,
+  handleDrawingPointerDown,
+  handleDrawingPointerMove,
+  handleDrawingPointerUp,
+  strokeSegmentWidth,
+};
+export type { DrawingEngineConfig, DrawingTool, PointerDevice, Stroke, StrokePoint };
 
 export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, hasStrokes, onTool, onColor, onSize, onOpacity, onUndo, onRedo, onClear }: {
   tool: DrawingTool; color: string; size: number; opacity: number; canUndo: boolean; canRedo: boolean; hasStrokes: boolean;
@@ -20,45 +33,79 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
   </div>;
 }
 
-export function DrawingLayer({ width, height, tool, color, size, opacity, strokes, onChange }: {
+export function DrawingLayer({ width, height, tool, color, size, opacity, strokes, onChange, onPinchZoom, onTwoFingerPan }: {
   width: number; height: number; tool: DrawingTool; color: string; size: number; opacity: number; strokes: Stroke[]; onChange: (strokes: Stroke[]) => void;
+  onPinchZoom?: (scaleRatio: number) => void; onTwoFingerPan?: (dx: number, dy: number) => void;
 }) {
-  const [draft, setDraft] = useState<Stroke | null>(null);
-  const [erased, setErased] = useState<Set<string>>(new Set());
-  const drawing = useRef(false);
-  const visible = strokes.filter((stroke) => !erased.has(stroke.id));
-  useEffect(() => { setDraft(null); setErased(new Set()); drawing.current = false; }, [width, height, tool]);
-  function point(event: React.PointerEvent<SVGSVGElement>): StrokePoint {
-    const box = event.currentTarget.getBoundingClientRect();
-    return { x: (event.clientX - box.left) * width / box.width, y: (event.clientY - box.top) * height / box.height, pressure: event.pressure > 0 ? event.pressure : 0.5 };
+  const [, setTick] = useState(0);
+  const engine = useRef(createDrawingEngineState());
+  useEffect(() => {
+    const st = engine.current;
+    st.draft = null;
+    st.erased = new Set();
+    st.drawing = false;
+    st.activePointerId = null;
+    st.touchPoints.clear();
+    st.pinchState = null;
+    st.isGesture = false;
+    setTick((t) => t + 1);
+  }, [width, height, tool]);
+  function getConfig(): DrawingEngineConfig {
+    return { width, height, tool, color, size, opacity, strokes, onChange, onPinchZoom, onTwoFingerPan };
   }
-  function nearStroke(p: StrokePoint, stroke: Stroke) { const radius = Math.max(12, stroke.size); return stroke.points.some((item) => Math.hypot(item.x - p.x, item.y - p.y) <= radius); }
+  function panContainer(svg: SVGSVGElement, dx: number, dy: number) {
+    const stage = svg.closest('.pdf-stage, .continuous-scroll, .pdf-page-wrap, .reader-area') as HTMLElement | null;
+    if (stage) {
+      stage.scrollLeft -= dx;
+      stage.scrollTop -= dy;
+    }
+  }
   function down(event: React.PointerEvent<SVGSVGElement>) {
-    if (tool === 'select') return;
-    event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); drawing.current = true;
-    const p = point(event);
-    if (tool === 'eraser') setErased(new Set(strokes.filter((stroke) => nearStroke(p, stroke)).map((stroke) => stroke.id)));
-    else if (tool === 'note') {
-      drawing.current = false;
-      const text = window.prompt('Sticky note text:');
-      if (text && text.trim()) onChange([...strokes, { id: crypto.randomUUID(), tool: 'note', color, size, opacity, points: [p], noteText: text.trim() }]);
-    } else setDraft({ id: crypto.randomUUID(), tool, color, size: tool === 'pencil' ? Math.max(2, size * 0.6) : tool === 'marker' ? size * 1.5 : size, opacity: tool === 'pencil' ? opacity * 0.7 : opacity, points: [p] });
+    const box = event.currentTarget.getBoundingClientRect();
+    const res = handleDrawingPointerDown(engine.current, {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      pressure: event.pressure,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      box,
+    }, getConfig());
+    if (res.prevented) event.preventDefault();
+    if (res.captured) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+    }
+    setTick((t) => t + 1);
   }
   function move(event: React.PointerEvent<SVGSVGElement>) {
-    if (!drawing.current) return;
-    const p = point(event);
-    if (tool === 'eraser') { const hits = strokes.filter((stroke) => !erased.has(stroke.id) && nearStroke(p, stroke)).map((stroke) => stroke.id); if (hits.length) setErased((current) => new Set([...current, ...hits])); }
-    else setDraft((current) => current ? { ...current, points: [...current.points, p] } : null);
+    const box = event.currentTarget.getBoundingClientRect();
+    const res = handleDrawingPointerMove(engine.current, {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      pressure: event.pressure,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      box,
+    }, getConfig());
+    if (res.prevented) event.preventDefault();
+    if (res.panDelta) panContainer(event.currentTarget, res.panDelta.dx, res.panDelta.dy);
+    setTick((t) => t + 1);
   }
-  function up() {
-    if (!drawing.current) return;
-    drawing.current = false;
-    if (tool === 'eraser') onChange(strokes.filter((stroke) => !erased.has(stroke.id)));
-    else if (draft && draft.points.length > 1) onChange([...strokes, draft]);
-    setDraft(null); setErased(new Set());
+  function up(event: React.PointerEvent<SVGSVGElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    handleDrawingPointerUp(engine.current, {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      pressure: event.pressure,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      box,
+    }, getConfig());
+    setTick((t) => t + 1);
   }
+  const { draft, erased } = engine.current;
+  const visible = strokes.filter((stroke) => !erased.has(stroke.id));
   const shown = draft ? [...visible, draft] : visible;
   return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-label="Page drawing layer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-    {shown.map((stroke) => stroke.tool === 'note' && stroke.points[0] ? <g key={stroke.id} transform={`translate(${stroke.points[0].x},${stroke.points[0].y})`}><rect width="140" height="54" rx="6" fill="#fff3b0" stroke={stroke.color} /><text x="8" y="22" fontSize="12" fill="#232726">{(stroke.noteText || '').slice(0, 22)}</text></g> : <g key={stroke.id} opacity={stroke.tool === 'highlighter' ? stroke.opacity * 0.42 : stroke.opacity} style={{ mixBlendMode: stroke.tool === 'highlighter' ? 'multiply' : 'normal' }}>{stroke.points.slice(1).map((p, index) => { const previous = stroke.points[index]; const middleX = (previous.x + p.x) / 2; const middleY = (previous.y + p.y) / 2; const width = stroke.size * (0.55 + (previous.pressure + p.pressure) / 2); return <path key={index} d={`M ${previous.x} ${previous.y} Q ${previous.x} ${previous.y} ${middleX} ${middleY} T ${p.x} ${p.y}`} fill="none" stroke={stroke.color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />; })}</g>)}
+    {shown.map((stroke) => stroke.tool === 'note' && stroke.points[0] ? <g key={stroke.id} transform={`translate(${stroke.points[0].x},${stroke.points[0].y})`}><rect width="140" height="54" rx="6" fill="#fff3b0" stroke={stroke.color} /><text x="8" y="22" fontSize="12" fill="#232726">{(stroke.noteText || '').slice(0, 22)}</text></g> : <g key={stroke.id} data-tool={stroke.tool} data-pointer-type={stroke.pointerType || 'mouse'} opacity={stroke.tool === 'highlighter' ? stroke.opacity * 0.42 : stroke.opacity} style={{ mixBlendMode: stroke.tool === 'highlighter' ? 'multiply' : 'normal' }}>{stroke.points.slice(1).map((p, index) => { const previous = stroke.points[index]; const middleX = (previous.x + p.x) / 2; const middleY = (previous.y + p.y) / 2; const segWidth = strokeSegmentWidth(stroke, previous, p); return <path key={index} d={`M ${previous.x} ${previous.y} Q ${previous.x} ${previous.y} ${middleX} ${middleY} T ${p.x} ${p.y}`} fill="none" stroke={stroke.color} strokeWidth={segWidth} strokeLinecap="round" strokeLinejoin="round" />; })}</g>)}
   </svg>;
 }

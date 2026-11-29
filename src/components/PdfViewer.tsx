@@ -96,7 +96,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} />
+        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} onPinchZoom={onFitZoom ? (ratio) => onFitZoom(Number(Math.max(0.6, Math.min(2, zoom * ratio)).toFixed(2))) : undefined} />
         {overlay}
       </div>
     </div>
@@ -150,7 +150,7 @@ export default function PdfViewer(props: Props) {
         <div className="continuous-scroll" ref={continuousRef} style={{ overflowY: 'auto', maxHeight: '80vh' }}>
           {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
             <div key={p} data-page={p} id={`pdf-page-${p}`}>
-              <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={p === 1 ? onFitZoom : undefined} />
+              <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={onFitZoom} />
             </div>
           ))}
         </div>
@@ -173,7 +173,7 @@ export default function PdfViewer(props: Props) {
         <div className="two-page-spread" style={{ display: 'flex', gap: 16, overflowX: 'auto' }}>
           <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} />
           {secondPage !== page && (
-            <PdfPage {...pageProps} document={document} page={secondPage} fitToken={0} />
+            <PdfPage {...pageProps} document={document} page={secondPage} fitToken={0} onFitZoom={onFitZoom} />
           )}
         </div>
       </div>

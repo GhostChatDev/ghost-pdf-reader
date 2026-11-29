@@ -45,7 +45,7 @@ async function getOfficeText(file: File, extension: string) {
 
 export async function parseDocument(file: File, password?: string): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const id = documentKey(await file.arrayBuffer());
+  const id = `${file.name}:${file.size}:${documentKey(await file.arrayBuffer())}`;
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
   if (extension === 'pdf') {
