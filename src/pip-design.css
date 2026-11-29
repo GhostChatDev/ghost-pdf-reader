@@ -111,3 +111,10 @@
 @media(prefers-reduced-motion:reduce){.reader-area .welcome>*,.home-cat .pip,.intro-art .pip,.file-list>li,.document-toolbar,.intro-inner,.upload-card,.get-started{animation:none!important;transition:none!important}}
 
 @media(max-width:680px){.reader-area .welcome{padding-top:16px;gap:14px}.home-cat,.home-cat .mascot,.home-cat .pip{width:150px}.upload-card{min-height:150px}.corner{width:40px;height:40px}.corner-tl{left:-12px;top:-12px}.corner-br{right:-12px;bottom:-12px}.intro-art,.intro-art .pip{width:190px}.intro-inner{padding:28px 20px}}
+
+/* Phone fix: a wide PDF page must scroll inside its own frame, never widen the whole page */
+html,body,#root{max-width:100%;overflow-x:clip}
+.workspace{grid-template-columns:minmax(0,1fr)}
+.reader-area,.workspace>*{min-width:0;max-width:100%}
+.pdf-stage{max-width:calc(100% - 16px)}
+@media (max-width:700px){.pdf-stage{margin:0 8px 24px}.pdf-page{max-width:100%}}
