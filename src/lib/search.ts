@@ -2,9 +2,9 @@ export const extensions = ['pdf', 'txt', 'md', 'markdown', 'docx', 'csv', 'xlsx'
 export const maxFileBytes = 25 * 1024 * 1024;
 
 // Returns the error message shown before a file is read, or '' when it may be opened.
-// Any file type is accepted: PDF/DOCX/CSV/XLSX get native parsing; everything else is
-// read as text (Markdown, code, JSON, HTML, XML, logs, RTF, EPUB, subtitles, etc.).
 export function fileProblem(name: string, size: number) {
+  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+  if (!name.includes('.') || !extensions.includes(extension)) return `“${name}” isn’t supported. Choose PDF, TXT, MD, DOCX, CSV or XLSX. Other file types need a converter before PipReader can read them.`;
   if (size > maxFileBytes) return 'Files must be smaller than 25 MB.';
   return '';
 }

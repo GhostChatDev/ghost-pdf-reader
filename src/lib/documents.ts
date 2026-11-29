@@ -22,9 +22,7 @@ export type ReaderDocument = {
 };
 import { extensions, fileProblem } from './search';
 export { extensions, matchingPage, matchingSnippets } from './search';
-// Native parsers for these; every other file is read as text (Markdown, code, JSON,
-// HTML, XML, logs, RTF, EPUB, subtitles…). The picker therefore accepts any file.
-export const accept = `${extensions.map((extension) => `.${extension}`).join(',')},text/*,*/*`;
+export const accept = extensions.map((extension) => `.${extension}`).join(',');
 
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

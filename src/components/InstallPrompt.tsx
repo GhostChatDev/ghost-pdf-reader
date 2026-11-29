@@ -61,9 +61,11 @@ export function InstallPrompt() {
         )}
       </div>
       {mode === 'install' && (
-        <button type="button" className="button pdf-button install-btn" onClick={() => void install()}>
-          <Download size={15} aria-hidden="true" /> Install
-        </button>
+        <div className="install-actions">
+          <button type="button" className="button pdf-button install-btn" onClick={() => void install()}>
+            <Download size={15} aria-hidden="true" /> Install
+          </button>
+        </div>
       )}
       <button type="button" className="icon-button" aria-label="Dismiss install prompt" onClick={() => setMode('done')}>
         <X size={16} aria-hidden="true" />
