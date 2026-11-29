@@ -1,0 +1,48 @@
+/* Light and dark themes. The theme is set on <html data-theme="light|dark"> so it covers
+   the page background, every panel, dialog and toolbar, not only the app container. */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1B1F1E;--surface:#242928;--surface-raised:#2C3231;--ink:#F1EDE4;--muted:#B5B0A6;--border:#3E4644;
+  --aqua:#0E8A7D;--aqua-light:#2F5A55;--coral:#E65C4F;--paper:#242928;
+  background:#1B1F1E;color:#F1EDE4;
+}
+html[data-theme="dark"] body,html[data-theme="dark"] .app-shell,html[data-theme="dark"] .workspace,html[data-theme="dark"] main{background:var(--bg);color:var(--ink)}
+
+/* Surfaces that were hard-coded white or pale in the light design */
+html[data-theme="dark"] :is(.topbar,.page-toolbar,.drawing-toolbar,.search-panel,.modal,.import-dialog,.privacy-dialog,.export-dialog,.text-reader,.filtered-text,.scan-notice,.file-list li.active,.add-more:hover,.install-prompt,.ai-panel,.outline-panel,.lofi-panel){background:var(--surface);color:var(--ink);border-color:var(--border)}
+html[data-theme="dark"] .library{background:var(--surface-raised);color:var(--ink);border-color:var(--border)}
+html[data-theme="dark"] .file-list li{background:var(--surface);border-color:var(--border)}
+html[data-theme="dark"] .file-list li.active{background:#303837;border-color:var(--aqua)}
+html[data-theme="dark"] :is(.search-field,.export-dialog select,.export-preview,.text-passage,.reader-status,.format-list span,input,select,textarea){background:#1F2423;color:var(--ink);border-color:var(--border)}
+html[data-theme="dark"] :is(input,textarea)::placeholder{color:#9C978E}
+html[data-theme="dark"] :is(.privacy-dialog p,.outline-note,.outline-panel li small,small){color:var(--muted)}
+html[data-theme="dark"] .format-list span{color:#CFE6E2}
+html[data-theme="dark"] .quiet{background:var(--surface-raised);border-color:var(--border);color:var(--ink)}
+html[data-theme="dark"] .quiet:hover{background:#384140}
+html[data-theme="dark"] .document-toolbar .quiet{background:var(--aqua);border-color:var(--aqua);color:#fff}
+html[data-theme="dark"] .icon-button{color:var(--ink)}
+html[data-theme="dark"] .icon-button.is-on{background:#2F5A55;color:#fff}
+html[data-theme="dark"] .error-banner{background:#3A2422;border-color:#7C3A33;color:#F6C9C2}
+html[data-theme="dark"] .text-passage.selected,html[data-theme="dark"] .privacy-note{background:#2F5A55;color:#F1EDE4}
+html[data-theme="dark"] .highlight-toast{background:#F1EDE4;color:#1B1F1E}
+html[data-theme="dark"] .document-toolbar{background:#121514;border-color:#2C3231}
+html[data-theme="dark"] .mascot-dots{opacity:.35}
+html[data-theme="dark"] .pdf-stage{scrollbar-color:#4E5856 transparent}
+/* PDF pages and canvases stay paper-white so the document itself stays readable */
+html[data-theme="dark"] .pdf-page{background:#fff;box-shadow:0 2px 20px #0008}
+
+.theme-toggle{min-width:44px}
+
+/* Lofi focus player */
+.lofi-wrap{position:relative}
+.lofi-button{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.lofi-button.is-playing{background:var(--aqua);border-color:var(--aqua);color:#fff}
+.lofi-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:45;width:min(280px,calc(100vw - 24px));padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 14px 40px #0003;display:grid;gap:12px}
+.lofi-panel h2{font:800 16px/1.2 'Manrope',sans-serif;margin:0}
+.lofi-panel p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+.lofi-panel label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.lofi-panel input[type=range]{width:100%;min-height:44px;accent-color:var(--aqua)}
+.lofi-panel select{min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px;font:inherit}
+.lofi-status{font-variant-numeric:tabular-nums}
+@media(max-width:680px){.lofi-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto}}

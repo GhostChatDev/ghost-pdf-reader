@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, ChevronLeft, ChevronRight, Download, FileText, FolderOpen, ListTree, Menu, MessageSquareText, Minus, MoveHorizontal, Plus, RotateCw, Search, ShieldCheck, X } from 'lucide-react';
 import OutlinePanel from './components/OutlinePanel';
 import './reader-tools.css';
+import './theme.css';
+import LofiButton from './components/LofiButton';
 import AskDocumentPanel from './components/AskDocumentPanel';
 import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
@@ -54,10 +56,11 @@ export default function App() {
   const [sharedUrl, setSharedUrl] = useState('');
   const [libraryFilter, setLibraryFilter] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [theme, setTheme] = useState<'warm' | 'sepia' | 'dark'>(() => sessionGet<'warm' | 'sepia' | 'dark'>('pipreader.theme', 'warm'));
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => sessionGet<string>('pipreader.theme', 'light') === 'dark' ? 'dark' : 'light');
 
   useEffect(() => {
     sessionSet('pipreader.theme', theme);
+    document.documentElement.dataset.theme = theme;
   }, [theme]);
   useEffect(() => {
     sessionSet('pipreader.drawingsByDocument', drawings);
@@ -192,7 +195,7 @@ export default function App() {
       <span className="private-label"><ShieldCheck size={16} />YOUR FILES STAY LOCAL</span>
       <button className="icon-button library-toggle" aria-label="Open library" onClick={() => setLibraryOpen(!libraryOpen)}><Menu size={22} /></button>
       <button className={`icon-button search-toggle ${searchOpen ? 'active' : ''}`} aria-label="Search document" disabled={!active} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} /></button>
-      <button className="button quiet" onClick={() => setTheme(theme === 'warm' ? 'sepia' : theme === 'sepia' ? 'dark' : 'warm')} aria-label="Switch reading theme">Theme: {theme}</button>
+      <button className="button quiet" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button><LofiButton />
       <button className="button quiet" onClick={() => setDesignerOpen(true)}>Design page</button>
       <button className="button aqua top-open" onClick={() => setPanel('import')} disabled={loading}><Plus size={18} />Open PDF</button>
     </header>
