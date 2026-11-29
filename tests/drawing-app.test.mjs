@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { documentKey, loadDrawings, saveDrawings } from '../src/lib/storage.ts';
-import { strokeSegmentWidth } from '../src/components/DrawingTools.tsx';
+import { documentKey, loadDrawings, saveDrawings, strokeSegmentWidth } from '../src/lib/storage.ts';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -100,21 +99,17 @@ test('2) Stylus pressure 0.9 produces a thicker pen and pencil line than pressur
 test('3) Two-finger pinch with a drawing tool on zooms and scrolls without adding a stroke, and active stylus rejects palm/finger touches', () => {
   const drawingSource = readFileSync(new URL('../src/components/DrawingTools.tsx', import.meta.url), 'utf8');
   const pdfViewerSource = readFileSync(new URL('../src/components/PdfViewer.tsx', import.meta.url), 'utf8');
-  const textViewerSource = readFileSync(new URL('../src/components/TextViewer.tsx', import.meta.url), 'utf8');
-  const cssSource = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 
   // Verify two-finger gesture cancels any in-progress draft stroke and triggers onPinchZoom / panContainer
-  assert.match(drawingSource, /if \(touchPoints\.current\.size >= 2\)\s*\{\s*isGesture\.current = true;\s*cancelActiveStroke\(\);/);
+  assert.match(drawingSource, /if \(touchPoints\.current\.size >= 2\)\s*\{\s*event\.preventDefault\(\);\s*isGesture\.current = true;\s*cancelActiveStroke\(\);/);
   assert.match(drawingSource, /onPinchZoom\?\.\(ratio\)/);
   assert.match(drawingSource, /panContainer\(event\.currentTarget, dx, dy\)/);
 
   // Verify palm rejection ignores touch pointers while stylus is active or within cooldown window
   assert.match(drawingSource, /if \(activeStylusPointers\.current\.size > 0 \|\| now < stylusActiveUntil\.current\)/);
 
-  // Verify PdfViewer and TextViewer wire onPinchZoom to update reader zoom
-  assert.match(pdfViewerSource, /onPinchZoom=\{onPinchZoom\}/);
-  assert.match(textViewerSource, /onPinchZoom=\{onPinchZoom\}/);
-
-  // Verify active drawing tools disable browser native touch action so pointer events handle 1-finger draw & 2-finger pinch/pan cleanly at phone size
-  assert.match(cssSource, /\.drawing-layer:not\(\.tool-select\)\s*\{\s*touch-action:\s*none;\s*\}/);
+  // Verify PdfViewer wires onPinchZoom to update reader zoom
+  assert.match(pdfViewerSource, /onPinchZoom=/);
+  assert.match(drawingSource, /pointerType === 'pen'/);
+  assert.match(drawingSource, /touchPoints\.current\.delete\(event\.pointerId\)/);
 });

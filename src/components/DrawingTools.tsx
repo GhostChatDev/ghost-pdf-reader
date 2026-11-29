@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brush, Eraser, Highlighter, MousePointer2, Redo2, Trash2, Undo2 } from 'lucide-react';
 
-export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
-export type PointerDevice = 'pen' | 'mouse' | 'touch';
-export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice };
-export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice };
-
-export function strokeSegmentWidth(stroke: Pick<Stroke, 'tool' | 'size' | 'pointerType'>, previous: StrokePoint, current: StrokePoint): number {
-  const isStylus = stroke.pointerType === 'pen' || previous.pointerType === 'pen' || current.pointerType === 'pen';
-  const pressureSensitive = (stroke.tool === 'pen' || stroke.tool === 'pencil') && (isStylus || (!stroke.pointerType && !previous.pointerType && !current.pointerType && (previous.pressure !== 0.5 || current.pressure !== 0.5)));
-  if (!pressureSensitive) return stroke.size;
-  const avgPressure = Math.max(0.05, Math.min(1, (previous.pressure + current.pressure) / 2));
-  return Number((stroke.size * (0.45 + avgPressure * 1.15)).toFixed(2));
-}
+import { strokeSegmentWidth } from '../lib/storage';
+import type { DrawingTool, PointerDevice, Stroke, StrokePoint } from '../lib/storage';
+export { strokeSegmentWidth };
+export type { DrawingTool, PointerDevice, Stroke, StrokePoint };
 
 export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, hasStrokes, onTool, onColor, onSize, onOpacity, onUndo, onRedo, onClear }: {
   tool: DrawingTool; color: string; size: number; opacity: number; canUndo: boolean; canRedo: boolean; hasStrokes: boolean;

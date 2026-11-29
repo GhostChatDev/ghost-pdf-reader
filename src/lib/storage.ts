@@ -66,4 +66,25 @@ export function saveAllDrawings<T>(drawings: Record<string, T>): void {
 }
 
 
+export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
+export type PointerDevice = 'pen' | 'mouse' | 'touch';
+export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice };
+export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice };
+
+export function strokeSegmentWidth(stroke: Pick<Stroke, 'tool' | 'size' | 'pointerType'>, previous: StrokePoint, current: StrokePoint): number {
+  const isStylus = stroke.pointerType === 'pen' || previous.pointerType === 'pen' || current.pointerType === 'pen';
+  const pressureSensitive = (stroke.tool === 'pen' || stroke.tool === 'pencil') && (isStylus || (!stroke.pointerType && !previous.pointerType && !current.pointerType && (previous.pressure !== 0.5 || current.pressure !== 0.5)));
+  if (!pressureSensitive) return stroke.size;
+  const avgPressure = Math.max(0.05, Math.min(1, (previous.pressure + current.pressure) / 2));
+  return Number((stroke.size * (0.45 + avgPressure * 1.15)).toFixed(2));
+}
+
+export function loadDrawings<T = Stroke[]>(): Record<string, T> {
+  return localGet<Record<string, T>>(DRAWINGS_STORAGE_KEY, {});
+}
+
+export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): void {
+  saveAllDrawings(drawings);
+}
+
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };
