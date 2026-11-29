@@ -33,6 +33,7 @@ export default function App() {
   const [drawings, setDrawings] = useState<Record<string, Stroke[]>>({});
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
+  const [askAfterImport, setAskAfterImport] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
   const active = documents.find((document) => document.id === activeId);
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
@@ -57,6 +58,7 @@ export default function App() {
       if (imported.length) {
         setDocuments((current) => [...current, ...imported]);
         setActiveId(imported[0].id); resetReader(); setLibraryOpen(false);
+        if (askAfterImport) { setAiOpen(true); setAskAfterImport(false); }
       }
       if (errors.length) setError(imported.length ? `Opened ${imported.length}, skipped ${errors.length}. ${errors.join(' ')}` : errors.join(' '));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'The file could not be opened.'); }
@@ -104,9 +106,9 @@ export default function App() {
       <main className="reader-area">
         {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="Dismiss error"><X size={18} /></button></div>}
         {!active ? <section className="welcome">
-          <div className="welcome-copy"><span className="eyebrow">PDF. READ. READ.</span><h1>A little buddy.<br />A lot to <em>read.</em></h1><p>Meet Pip. Your playful, private reading companion.<br />Bring a document and settle in together.</p></div>
+          <div className="welcome-copy"><h1>Ask your PDF <em>anything</em></h1><p>Drop in a document, ask in plain English, get an answer that points you to the page it came from.</p><ul className="welcome-points"><li>Contracts, papers, manuals</li><li>Every answer cites its page so you can check it</li><li>No account needed</li></ul><button className="pdf-button ask-first" onClick={() => { setAskAfterImport(true); setPanel('import'); }} disabled={loading}><MessageSquareText size={24} /><span>{loading ? 'Opening…' : 'Ask your first question'}</span><ArrowRight size={22} /></button><p className="welcome-privacy">Your file is read in this browser. Only the excerpts needed for your question are sent to the AI.</p></div>
           <div className="mascot-hero"><div className="mascot-dots" /><Mascot /><span className="mascot-spark spark-one">+</span><span className="mascot-spark spark-two">+</span></div>
-          <div className="welcome-actions"><button className="pdf-button" onClick={() => setPanel('import')} disabled={loading}><FileText size={28} /><span>{loading ? 'Opening…' : 'PDF'}<small>DROP IT OR CHOOSE A FILE</small></span><ArrowRight size={25} /></button><button className="other-formats" onClick={() => setPanel('import')}>TXT, DOCX, CSV & XLSX welcome too</button></div>
+          <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>TXT, DOCX, CSV & XLSX welcome too</button></div>
         </section> : <>
           <div className="document-toolbar"><div className="document-title"><Mascot compact excited={Boolean(selected)} zoom={zoom} reading /><div><strong>{active.name}</strong><span>{active.file ? formatBytes(active.file.size) : 'Extracted document'} · {active.kind.toUpperCase()}</span></div></div><div className="document-actions"><button className="button quiet" onClick={() => setAiOpen(!aiOpen)}><MessageSquareText size={17} />{aiOpen ? 'Close AI' : 'Ask document'}</button><button className="button quiet" onClick={() => setPanel('export')}><Download size={17} />Save notes</button></div></div>
           {searchOpen && <div className="search-panel"><label className="search-field"><Search size={19} /><span className="visually-hidden">Search document text</span><input autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setSelected(''); }} placeholder="Search this document…" /><button className="icon-button" aria-label="Close search" onClick={() => { setSearchOpen(false); setQuery(''); }}><X size={18} /></button></label><span>{query ? `${matches.length}${matches.length === 30 ? '+' : ''} matching passages` : 'Type to show only matching text'}</span></div>}
