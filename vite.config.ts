@@ -9,8 +9,6 @@ export default defineConfig(async ({ mode }) => {
     if (env[key]) process.env[key] = env[key];
   }
   return {
-    // Relative asset paths so the built app loads at the site root and under /ghost-pdf-reader/ on GitHub Pages.
-    base: './',
     plugins: [react(), {
       name: 'local-document-ai',
       configureServer(server) {
@@ -19,6 +17,8 @@ export default defineConfig(async ({ mode }) => {
         });
       },
     }],
+    // Relative base: the built app works at the site root and under /ghost-pdf-reader/ on GitHub Pages.
+    base: './',
     build: { chunkSizeWarningLimit: 1600 },
   };
 });
