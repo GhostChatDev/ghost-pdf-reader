@@ -1,6 +1,6 @@
-const CACHE = 'pipreader-v5';
+const CACHE = 'pipreader-v6';
 // Relative to this worker's location, so the cache list works at / and under /ghost-pdf-reader/.
-const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon.jpg'];
+const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
