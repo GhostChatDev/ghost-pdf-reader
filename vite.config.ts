@@ -9,6 +9,8 @@ export default defineConfig(async ({ mode }) => {
     if (env[key]) process.env[key] = env[key];
   }
   return {
+    // Relative base: the built site works at / and under a GitHub Pages subpath like /ghost-pdf-reader/.
+    base: './',
     plugins: [react(), {
       name: 'local-document-ai',
       configureServer(server) {
