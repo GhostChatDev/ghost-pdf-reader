@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 import { DrawingLayer } from './DrawingTools';
@@ -7,74 +6,191 @@ import { textLayerStyle } from '../lib/pdf-layout';
 import type { DrawingTool, Stroke } from './DrawingTools';
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
-type Props = { document: ReaderDocument; page: number; zoom: number; rotation: number; query: string; fitToken: number; onFitZoom: (zoom: number) => void; onText: (text: string) => void; selected: string; onSelect: (text: string) => void; tool: DrawingTool; color: string; size: number; opacity: number; strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void };
+export type ViewMode = 'single' | 'continuous' | 'two-page';
+type PageProps = {
+  document: ReaderDocument; page: number; zoom: number; rotation: number; query: string;
+  onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
+  tool: DrawingTool; color: string; size: number; opacity: number;
+  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void;
+  overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
+};
+type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
+  fitToken: number; onFitZoom: (zoom: number) => void;
+  viewMode?: ViewMode; showThumbnails?: boolean; onPageSelect?: (page: number) => void;
+  overlay?: React.ReactNode;
+};
 
-export default function PdfViewer({ document, page, zoom, rotation, query, fitToken, onFitZoom, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes }: Props) {
+// Renders one PDF page: canvas + text layer + drawing layer.
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, overlay, onFitZoom, fitToken }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const baseWidth = useRef(0);
-  const needle = query.trim().toLowerCase();
-  useEffect(() => {
-    if (!fitToken || !stageRef.current || !baseWidth.current) return;
-    onFitZoom((stageRef.current.clientWidth - 24) / baseWidth.current);
-  }, [fitToken, onFitZoom]);
-  const [error, setError] = useState('');
-  const [rendering, setRendering] = useState(true);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<TextItem[]>([]);
-  const [pageWidth, setPageWidth] = useState(0);
-  const [pageHeight, setPageHeight] = useState(0);
+  const [size_, setSize] = useState({ width: 0, height: 0 });
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true;
-    let task: { cancel: () => void; promise: Promise<void> } | undefined;
-    async function render() {
-      if (!document.pdf || !canvasRef.current) return;
-      setRendering(true); setError('');
-      try {
-        const pdfPage = await document.pdf.getPage(page);
-        const content: TextContent = await pdfPage.getTextContent();
-        if (!active) return;
-        const textItems = content.items.filter((item): item is PdfTextItem => 'str' in item && Boolean(item.str.trim()));
-        onText(textItems.map((item) => item.str).join(' '));
-        const turn = (pdfPage.rotate + rotation) % 360;
-        const baseViewport = pdfPage.getViewport({ scale: 1, rotation: turn });
-        baseWidth.current = baseViewport.width;
-        setItems(textItems.map((item) => {
-          const transform = item.transform ?? [1, 0, 0, 1, 0, 0];
-          const x = transform[4]; const y = transform[5];
-          const left = baseViewport.convertToViewportRectangle([x, y, x + (item.width ?? 0), y + (item.height ?? 10)]);
-          return { text: item.str, left: Math.min(left[0], left[2]), top: Math.min(left[1], left[3]) - 2, width: Math.abs(left[2] - left[0]), height: Math.abs(left[3] - left[1]) + 4, fontSize: Math.max(8, Math.hypot(transform[2], transform[3])) };
-        }));
-        const viewport = pdfPage.getViewport({ scale: zoom, rotation: turn });
-        setPageWidth(viewport.width); setPageHeight(viewport.height);
-        const canvas = canvasRef.current;
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Your browser could not open the PDF canvas.');
-        const ratio = window.devicePixelRatio || 1;
-        canvas.width = Math.floor(viewport.width * ratio);
-        canvas.height = Math.floor(viewport.height * ratio);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
-        task = pdfPage.render({ canvas, canvasContext: context, viewport, transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0] });
-        await task.promise;
-      } catch (reason) {
-        if (active && (reason as Error).name !== 'RenderingCancelledException') setError('This page could not be displayed. Try another page or reopen the file.');
-      } finally { if (active) setRendering(false); }
-    }
-    void render();
-    return () => { active = false; task?.cancel(); };
-  }, [document, page, zoom, rotation, onText]);
+    if (!document.pdf) return;
+    let alive = true;
+    setError('');
+    void document.pdf.getPage(page).then(async (pdfPage) => {
+      if (!alive) return;
+      const viewport = pdfPage.getViewport({ scale: zoom, rotation: (pdfPage.rotate + rotation) % 360 });
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      await pdfPage.render({ canvas, canvasContext: context, viewport }).promise;
+      if (!alive) return;
+      const scale1 = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
+      setSize({ width: viewport.width, height: viewport.height });
+      const text = await pdfPage.getTextContent() as TextContent;
+      const next = text.items.filter((item): item is PdfTextItem => 'str' in item).map((item) => {
+        const tx = scale1.transform;
+        const x = tx[4]; const y = tx[5];
+        const h = Math.hypot(tx[2], tx[3]);
+        return { text: item.str, left: x, top: scale1.height - y, width: item.width, height: h, fontSize: h };
+      });
+      if (alive) { setItems(next); onText(next.map((item) => item.text).join(' ')); }
+    }).catch((reason) => {
+      if (alive) setError(reason instanceof Error ? reason.message : 'Unable to render this PDF page.');
+    });
+    return () => { alive = false; };
+  }, [document, page, zoom, rotation]);
 
-  return <div className="pdf-stage" ref={stageRef}>
-    {rendering && <div className="reader-status" role="status"><LoaderCircle className="loader" /><span>Drawing page {page}…</span></div>}
-    {error && <div className="reader-status" role="alert">{error}</div>}
-    <div className="pdf-page" style={{ width: pageWidth, height: pageHeight }}>
-      <canvas ref={canvasRef} aria-label={`${document.name}, page ${page}`} />
-      <div className={`pdf-text-layer ${tool !== 'select' ? 'drawing-mode' : ''}`} style={textLayerStyle(pageWidth, pageHeight, zoom)} aria-label="Clickable page text">
-        {items.map((item, index) => <button key={`${index}-${item.text}`} className={`pdf-text-item ${selected === item.text ? 'is-highlighted' : ''} ${needle && item.text.toLowerCase().includes(needle) ? 'is-match' : ''}`} style={{ left: item.left, top: item.top, width: item.width, height: item.height, fontSize: item.fontSize }} onClick={() => onSelect(selected === item.text ? '' : item.text)} aria-label={`Highlight text: ${item.text}`} title="Click to highlight">{item.text}</button>)}
+  useEffect(() => {
+    if (!onFitZoom || !fitToken || !size_.width || !wrapRef.current) return;
+    const available = Math.max(260, wrapRef.current.clientWidth - 32);
+    const fit = Math.min(2, available / (size_.width / zoom));
+    if (Number.isFinite(fit) && fit > 0) onFitZoom(Number(fit.toFixed(2)));
+  }, [fitToken]);
+
+  function selectedText() {
+    const value = window.getSelection()?.toString().trim() || '';
+    if (value) onSelect(value);
+  }
+  function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
+  async function share() {
+    if (!selected) return;
+    if (navigator.share) { try { await navigator.share({ title: document.name, text: selected }); return; } catch { /* cancelled */ } }
+    copy();
+  }
+  function snippet(text: string) {
+    if (!query.trim()) return text;
+    const index = text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
+    if (index < 0) return text;
+    return <>{text.slice(0, index)}<mark>{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>;
+  }
+
+  return (
+    <div className="pdf-page-wrap" ref={wrapRef} style={{ position: 'relative' }}>
+      {error && <div className="reader-status" role="alert">{error}</div>}
+      <div className="page-toolbar">
+        <span>Page {page}</span>
+        <button className="button quiet" disabled={!selected} onClick={copy}>Copy selection</button>
+        <button className="button quiet" disabled={!selected} onClick={() => void share()}>Share selection</button>
       </div>
-      <DrawingLayer width={pageWidth / zoom} height={pageHeight / zoom} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} />
+      <div className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
+        <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />
+        <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
+          {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
+        </div>
+        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} />
+        {overlay}
+      </div>
     </div>
-    {!rendering && !error && items.length === 0 && <p className="scan-notice">No selectable text found. This may be a scanned page; OCR is not included yet.</p>}
-  </div>;
+  );
+}
+
+// Small canvas thumbnail for one page.
+function PdfThumbnail({ document, page, active, onSelect }: { document: ReaderDocument; page: number; active: boolean; onSelect: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!document.pdf) return;
+    let alive = true;
+    void document.pdf.getPage(page).then(async (pdfPage) => {
+      if (!alive || !ref.current) return;
+      const viewport = pdfPage.getViewport({ scale: 0.18 });
+      const canvas = ref.current;
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d');
+      if (ctx) await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
+    });
+    return () => { alive = false; };
+  }, [document, page]);
+  return (
+    <button className={`thumbnail-btn ${active ? 'active' : ''}`} onClick={onSelect} aria-label={`Go to page ${page}`} aria-current={active ? 'page' : undefined}>
+      <canvas ref={ref} aria-hidden="true" />
+      <span className="thumbnail-label">P. {page}</span>
+    </button>
+  );
+}
+
+export default function PdfViewer(props: Props) {
+  const { document, page, viewMode = 'single', showThumbnails = false, onPageSelect, fitToken, onFitZoom, ...pageProps } = props;
+  const continuousRef = useRef<HTMLDivElement>(null);
+
+  if (!document.pdf) return <div className="text-document"><h2>{document.name}</h2><pre>{document.text}</pre></div>;
+
+  const goTo = (p: number) => onPageSelect?.(p);
+
+  // Continuous scroll: render all pages stacked; clicking thumbnail scrolls to that page.
+  if (viewMode === 'continuous') {
+    return (
+      <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
+        {showThumbnails && (
+          <nav className="thumbnail-strip" aria-label="Page thumbnails">
+            {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
+              <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => { goTo(p); globalThis.document?.getElementById?.(`pdf-page-${p}`)?.scrollIntoView({ behavior: 'smooth' }); continuousRef.current?.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth' }); }} />
+            ))}
+          </nav>
+        )}
+        <div className="continuous-scroll" ref={continuousRef} style={{ overflowY: 'auto', maxHeight: '80vh' }}>
+          {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
+            <div key={p} data-page={p} id={`pdf-page-${p}`}>
+              <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={p === 1 ? onFitZoom : undefined} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // Two-page spread: both pages are fully interactive PdfPage instances.
+  if (viewMode === 'two-page') {
+    const secondPage = Math.min(document.pageCount, page + 1);
+    return (
+      <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
+        {showThumbnails && (
+          <nav className="thumbnail-strip" aria-label="Page thumbnails">
+            {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
+              <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => goTo(p)} />
+            ))}
+          </nav>
+        )}
+        <div className="two-page-spread" style={{ display: 'flex', gap: 16, overflowX: 'auto' }}>
+          <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} />
+          {secondPage !== page && (
+            <PdfPage {...pageProps} document={document} page={secondPage} fitToken={0} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Single page (default).
+  return (
+    <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
+      {showThumbnails && (
+        <nav className="thumbnail-strip" aria-label="Page thumbnails">
+          {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
+            <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => goTo(p)} />
+          ))}
+        </nav>
+      )}
+      <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} />
+    </div>
+  );
 }
