@@ -1,10 +1,10 @@
-export const extensions = ['pdf', 'txt', 'md', 'markdown', 'docx', 'csv', 'xlsx'];
+export const extensions = ['pdf', 'txt', 'md', 'markdown', 'docx', 'csv', 'xlsx', 'json', 'html', 'htm', 'xml', 'yaml', 'yml', 'log', 'rtf', 'tsv', 'ini', 'toml', 'js', 'ts', 'tsx', 'jsx', 'py', 'java', 'swift', 'kt', 'c', 'cpp', 'h', 'cs', 'go', 'rs', 'rb', 'php', 'sh', 'sql', 'css', 'svg', 'tex', 'srt', 'vtt'];
 export const maxFileBytes = 25 * 1024 * 1024;
 
 // Returns the error message shown before a file is read, or '' when it may be opened.
 export function fileProblem(name: string, size: number) {
   const extension = name.split('.').pop()?.toLowerCase() ?? '';
-  if (!name.includes('.') || !extensions.includes(extension)) return `“${name}” isn’t supported. Choose PDF, TXT, MD, DOCX, CSV or XLSX. Other file types need a converter before PipReader can read them.`;
+  if (!name.includes('.') || !extensions.includes(extension)) return `“${name}” isn’t supported. Choose PDF, TXT, MD, DOCX, CSV or XLSX, or any text file (JSON, HTML, XML, code, logs, subtitles). Images, audio, video and archives need a converter before PipReader can read them.`;
   if (size > maxFileBytes) return 'Files must be smaller than 25 MB.';
   return '';
 }
