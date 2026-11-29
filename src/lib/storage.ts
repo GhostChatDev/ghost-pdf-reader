@@ -1,13 +1,11 @@
 // Stable document key derived from content, not a random UUID.
 // The same file re-opened in the same session produces the same key, so
 // annotations and chat history can be matched to it.
-export function documentKey(bytes: ArrayBuffer | { id?: string; file?: File | null }): string {
-  if (!(bytes instanceof ArrayBuffer) && typeof bytes.id === 'string' && bytes.id.trim()) return bytes.id;
-  const source = bytes instanceof ArrayBuffer ? bytes : bytes.file;
-  const view = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(0);
+export function documentKey(bytes: ArrayBuffer): string {
+  const view = new Uint8Array(bytes);
   let hash = 5381;
   for (let i = 0; i < view.length; i++) hash = ((hash << 5) + hash + view[i]) >>> 0;
-  return source && !(source instanceof ArrayBuffer) ? `${source.name}:${source.size}:${hash.toString(36)}` : hash.toString(36);
+  return hash.toString(36);
 }
 
 // Session-scoped storage helpers. Data lives only for the lifetime of this tab,
@@ -39,30 +37,27 @@ export function localGet<T>(key: string, fallback: T): T {
 
 export function localSet(key: string, value: unknown): void {
   try {
-    const serialized = JSON.stringify(value);
-    localStorage.setItem(key, serialized);
-    sessionStorage.setItem(key, serialized);
+    localStorage.setItem(key, JSON.stringify(value));
   } catch { /* quota */ }
 }
 
-export function loadPageStrokes<T>(documentId: string, page: number, fallback: T): T {
-  if (!documentId) return fallback;
-  const pageKey = `${documentId}:${page}`;
-  try {
-    const perPageRaw = localStorage.getItem(`pipreader.drawings.${pageKey}`);
-    if (perPageRaw) return JSON.parse(perPageRaw) as T;
-  } catch { /* ignore */ }
-  const all = localGet<Record<string, T>>(DRAWINGS_STORAGE_KEY, {});
-  return all[pageKey] ?? fallback;
+export function loadDrawings<T = Stroke[]>(): Record<string, T> {
+  return localGet<Record<string, T>>(DRAWINGS_STORAGE_KEY, {});
 }
 
-export function saveAllDrawings<T>(drawings: Record<string, T>): void {
-  localSet(DRAWINGS_STORAGE_KEY, drawings);
-  try {
-    for (const [pageKey, strokes] of Object.entries(drawings)) {
-      localStorage.setItem(`pipreader.drawings.${pageKey}`, JSON.stringify(strokes));
-    }
-  } catch { /* quota */ }
+export function savePageDrawings<T = Stroke[]>(pageKey: string, strokes: T): Record<string, T> {
+  if (!pageKey) return loadDrawings<T>();
+  const latest = loadDrawings<T>();
+  const merged = { ...latest, [pageKey]: strokes };
+  localSet(DRAWINGS_STORAGE_KEY, merged);
+  return merged;
+}
+
+export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): Record<string, T> {
+  const latest = loadDrawings<T>();
+  const merged = { ...latest, ...drawings };
+  localSet(DRAWINGS_STORAGE_KEY, merged);
+  return merged;
 }
 
 
@@ -77,14 +72,6 @@ export function strokeSegmentWidth(stroke: Pick<Stroke, 'tool' | 'size' | 'point
   if (!pressureSensitive) return stroke.size;
   const avgPressure = Math.max(0.05, Math.min(1, (previous.pressure + current.pressure) / 2));
   return Number((stroke.size * (0.45 + avgPressure * 1.15)).toFixed(2));
-}
-
-export function loadDrawings<T = Stroke[]>(): Record<string, T> {
-  return localGet<Record<string, T>>(DRAWINGS_STORAGE_KEY, {});
-}
-
-export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): void {
-  saveAllDrawings(drawings);
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };

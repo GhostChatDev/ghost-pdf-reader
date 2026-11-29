@@ -16,7 +16,7 @@ import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, fetchDocumentFromUrl, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
-import { DRAWINGS_STORAGE_KEY, documentKey, localGet, saveAllDrawings, sessionGet, sessionSet } from './lib/storage';
+import { DRAWINGS_STORAGE_KEY, loadDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
@@ -38,7 +38,7 @@ export default function App() {
   const [color, setColor] = useState('#172a26');
   const [size, setSize] = useState(6);
   const [opacity, setOpacity] = useState(0.85);
-  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>(() => localGet(DRAWINGS_STORAGE_KEY, {}));
+  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>(() => loadDrawings());
 
   const [viewMode, setViewMode] = useState<'single' | 'continuous' | 'two-page'>('single');
   const [showThumbnails, setShowThumbnails] = useState(false);
@@ -66,12 +66,9 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
   useEffect(() => {
-    saveAllDrawings(drawings);
-  }, [drawings]);
-  useEffect(() => {
     function onStorage(event: StorageEvent) {
-      if (event.key === DRAWINGS_STORAGE_KEY && event.newValue) {
-        try { setDrawings(JSON.parse(event.newValue) as Record<string, Stroke[]>); } catch { /* ignore */ }
+      if (!event.key || event.key === DRAWINGS_STORAGE_KEY) {
+        setDrawings(loadDrawings());
       }
     }
     window.addEventListener('storage', onStorage);
@@ -91,15 +88,26 @@ export default function App() {
   }, [activeId]);
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
   const matches = matchingSnippets(active?.text ?? readableText, query);
-  const documentId = active ? (active.id || documentKey(active)) : '';
-  const LegacyDocId = active ? documentKey({ file: active.file }) : '';
-  const drawingKey = active ? `${documentId}:${page}` : '';
-  const legacyKey = active && LegacyDocId && LegacyDocId !== documentId ? `${LegacyDocId}:${page}` : '';
-  const strokes = drawings[drawingKey] ?? (legacyKey ? drawings[legacyKey] : undefined) ?? [];
+  const drawingKey = active ? `${active.id}:${page}` : '';
+  const strokes = drawings[drawingKey] ?? [];
   const changePageText = useCallback((text: string) => setPageText(text), []);
-  function updateStrokes(next: Stroke[]) { setDrawings((current) => ({ ...current, [drawingKey]: next })); setRedoStack([]); }
-  function undoDrawing() { if (!strokes.length) return; const last = strokes[strokes.length - 1]; setRedoStack((current) => [...current, last]); setDrawings((current) => ({ ...current, [drawingKey]: strokes.slice(0, -1) })); }
-  function redoDrawing() { if (!redoStack.length) return; const last = redoStack[redoStack.length - 1]; setDrawings((current) => ({ ...current, [drawingKey]: [...strokes, last] })); setRedoStack((current) => current.slice(0, -1)); }
+  function updateStrokes(next: Stroke[]) {
+    if (!drawingKey) return;
+    setDrawings(savePageDrawings(drawingKey, next));
+    setRedoStack([]);
+  }
+  function undoDrawing() {
+    if (!strokes.length || !drawingKey) return;
+    const last = strokes[strokes.length - 1];
+    setRedoStack((current) => [...current, last]);
+    setDrawings(savePageDrawings(drawingKey, strokes.slice(0, -1)));
+  }
+  function redoDrawing() {
+    if (!redoStack.length || !drawingKey) return;
+    const last = redoStack[redoStack.length - 1];
+    setDrawings(savePageDrawings(drawingKey, [...strokes, last]));
+    setRedoStack((current) => current.slice(0, -1));
+  }
 
   const pageCount = active?.kind === 'pdf' ? active.pageCount : 1;
   const goToPage = useCallback((value: number) => {
