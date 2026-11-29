@@ -1,5 +1,6 @@
 // Shared rendering helpers: draw saved strokes onto any 2D canvas context and
 // rasterize one PDF page (with rotation) to an off-screen canvas.
+import { strokeSegmentWidth } from '../components/DrawingTools';
 import type { Stroke } from '../components/DrawingTools';
 import type { PDFPageProxy } from 'pdfjs-dist';
 
@@ -31,7 +32,7 @@ export function drawStrokes(context: CanvasRenderingContext2D, strokes: Stroke[]
       const point = stroke.points[i];
       const middleX = (previous.x + point.x) / 2;
       const middleY = (previous.y + point.y) / 2;
-      context.lineWidth = stroke.size * (0.55 + (previous.pressure + point.pressure) / 2);
+      context.lineWidth = strokeSegmentWidth(stroke, previous, point);
       context.beginPath();
       context.moveTo(previous.x, previous.y);
       context.quadraticCurveTo(previous.x, previous.y, middleX, middleY);
