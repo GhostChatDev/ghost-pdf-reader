@@ -8,8 +8,7 @@ import AskDocumentPanel from './components/AskDocumentPanel';
 import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
 import ExportDialog from './components/ExportDialog';
-import DownloadDocument from './components/DownloadDocument';
-import PrivacyLines from './components/PrivacyLines';
+import ExportMarkedPage from './components/ExportMarkedPage';
 import PageDesigner from './components/PageDesigner';
 import { InstallPrompt } from './components/InstallPrompt';
 import { DrawingToolbar } from './components/DrawingTools';
@@ -17,7 +16,8 @@ import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, fetchDocumentFromUrl, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
-import { DRAWINGS_STORAGE_KEY, loadDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { DRAWINGS_STORAGE_KEY, loadDrawings, saveDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { listStoredDocuments, loadStoredDrawings, saveStoredDrawings, syncLibrary } from './lib/local-db';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
@@ -75,6 +75,31 @@ export default function App() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  // Restore the on-device library (IndexedDB) once, then mirror every change back to it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [stored, storedDrawings] = await Promise.all([listStoredDocuments(), loadStoredDrawings()]);
+        if (cancelled) return;
+        if (Object.keys(storedDrawings).length) setDrawings((current) => saveDrawings({ ...storedDrawings, ...current }));
+        const docs: ReaderDocument[] = [];
+        for (const item of stored) {
+          try {
+            const parsed = await parseDocument(new File([item.file], item.fileName, { type: item.file.type }));
+            docs.push({ ...parsed, id: item.id, name: item.name, favorite: item.favorite, bookmarks: item.bookmarks ?? [], lastPage: item.lastPage ?? 1 });
+          } catch { /* a stored file that no longer parses is skipped, not deleted */ }
+        }
+        if (!cancelled && docs.length) { setDocuments((current) => [...docs, ...current.filter((d) => !docs.some((s) => s.id === d.id))]); setActiveId((id) => id || docs[0].id); }
+      } catch { /* IndexedDB unavailable: the library stays for this tab only */ }
+      finally { if (!cancelled) setRestored(true); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => { if (restored) void syncLibrary(documents).catch(() => setError('This browser could not save the library on the device (storage may be full).')); }, [documents, restored]);
+  useEffect(() => { if (restored) void saveStoredDrawings(drawings).catch(() => undefined); }, [drawings, restored]);
 
   const active = documents.find((document) => document.id === activeId);
   // Per-document reading memory: switching files resumes the last page and restores bookmarks.
@@ -211,7 +236,7 @@ export default function App() {
     if (event.dataTransfer.files.length && !loading) void importFiles(event.dataTransfer.files);
   }
 
-  if (showIntro) return <div className={`app-shell theme-${theme}`}><section className="intro-screen" aria-labelledby="intro-title"><div className="intro-inner"><p className="intro-mark">PIP<span>READER</span></p><div className="intro-art"><span className="intro-lines" aria-hidden="true" /><Mascot reading /></div><h1 id="intro-title">Welcome to PIPReader!</h1><p>Your helpful PDF sidekick. Just ask, and I'll find answers within your documents, with precise citations to the source page.</p><PrivacyLines /><button className="get-started" onClick={finishIntro} autoFocus>Get Started</button><small>Let's begin your reading journey.</small></div></section><InstallPrompt /></div>;
+  if (showIntro) return <div className={`app-shell theme-${theme}`}><section className="intro-screen" aria-labelledby="intro-title"><div className="intro-inner"><p className="intro-mark">PIP<span>READER</span></p><div className="intro-art"><span className="intro-lines" aria-hidden="true" /><Mascot reading /></div><h1 id="intro-title">Welcome to PIPReader!</h1><p>Your helpful PDF sidekick. Just ask, and I'll find answers within your documents, with precise citations to the source page.</p><button className="get-started" onClick={finishIntro} autoFocus>Get Started</button><small>Let's begin your reading journey.</small></div></section><InstallPrompt /></div>;
   return <div className={`app-shell theme-${theme}`} onWheel={onReaderWheel} onDragOver={(event) => event.preventDefault()} onDrop={onFileDrop}>
     <input ref={inputRef} className="visually-hidden" type="file" accept={accept} multiple onChange={(event) => event.target.files && void importFiles(event.target.files)} />
     <header className="topbar">
@@ -250,12 +275,11 @@ export default function App() {
           <div className="welcome-copy"><p className="welcome-eyebrow visually-hidden">Meet Pip, your reading buddy</p><h1>Ask your PDF anything.</h1></div>
           <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => inputRef.current?.click()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
           <p className="citation-note">Every answer points to its source page so you can check it. (Contracts, papers, manuals...)</p>
-          <PrivacyLines />
           <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>More formats: MD, TXT, DOCX, CSV, XLSX, links</button><button className="other-formats" onClick={() => { setAskAfterImport(true); inputRef.current?.click(); }} disabled={loading}><MessageSquareText size={16} />Open & ask Pip</button></div>
           <section className="recent-reads" aria-label="Recent Reads"><h2>Recent Reads</h2>{documents.length ? null : <p>Nothing opened yet. Files you open in this tab appear here.</p>}</section>
           {documents.length > 0 && <section className="journey-card" aria-label="Continue your reading journey"><h2>Continue your reading journey</h2><ul>{documents.slice(0, 3).map((doc) => <li key={doc.id}><button className="journey-item" onClick={() => openDocument(doc.id)}><FileText size={20} /><span><strong>{doc.name}</strong><small>Page {doc.lastPage ?? 1} of {doc.pageCount}</small></span><ArrowRight size={18} /></button></li>)}</ul></section>}
         </section> : <>
-          <div className="document-toolbar"><div className="document-title"><Mascot compact excited={Boolean(selected)} zoom={zoom} reading /><div><strong>{active.name}</strong><span>{active.file ? formatBytes(active.file.size) : 'Extracted document'} · {active.kind.toUpperCase()}{active.bookmarks?.length ? ` · Saved p. ${active.bookmarks.join(', ')}` : ''}</span></div></div><div className="document-actions"><span className="page-nav"><button className="icon-button page-nav-btn" disabled={page <= 1} onClick={() => goToPage(page - 1)} aria-label="Previous page (reader bar)"><ChevronLeft size={18} /></button><span className="page-badge" aria-label={`Page ${page}`}>P. {page}</span><button className="icon-button page-nav-btn" disabled={page >= pageCount} onClick={() => goToPage(page + 1)} aria-label="Next page (reader bar)"><ChevronRight size={18} /></button></span><button className="button ask-pip" onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><MessageSquareText size={17} />{aiOpen ? 'Close Pip' : 'Ask Pip'}</button><button className="button quiet" onClick={toggleBookmark}>{active.bookmarks?.includes(page) ? '★ Bookmarked' : '☆ Bookmark'}</button><button className="button quiet" onClick={() => window.print()}>Print</button><DownloadDocument document={active} rotation={rotation} drawings={drawings} /><button className="button quiet" onClick={() => setPanel('export')}><FileText size={17} />Save notes</button></div></div>
+          <div className="document-toolbar"><div className="document-title"><Mascot compact excited={Boolean(selected)} zoom={zoom} reading /><div><strong>{active.name}</strong><span>{active.file ? formatBytes(active.file.size) : 'Extracted document'} · {active.kind.toUpperCase()}{active.bookmarks?.length ? ` · Saved p. ${active.bookmarks.join(', ')}` : ''}</span></div></div><div className="document-actions"><span className="page-nav"><button className="icon-button page-nav-btn" disabled={page <= 1} onClick={() => goToPage(page - 1)} aria-label="Previous page (reader bar)"><ChevronLeft size={18} /></button><span className="page-badge" aria-label={`Page ${page}`}>P. {page}</span><button className="icon-button page-nav-btn" disabled={page >= pageCount} onClick={() => goToPage(page + 1)} aria-label="Next page (reader bar)"><ChevronRight size={18} /></button></span><button className="button ask-pip" onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><MessageSquareText size={17} />{aiOpen ? 'Close Pip' : 'Ask Pip'}</button><button className="button quiet" onClick={toggleBookmark}>{active.bookmarks?.includes(page) ? '★ Bookmarked' : '☆ Bookmark'}</button><button className="button quiet" onClick={() => window.print()}>Print</button><button className="button quiet" onClick={() => setPanel('export')}><Download size={17} />Save notes</button></div></div>
           {searchOpen && <div className="search-panel"><label className="search-field"><Search size={19} /><span className="visually-hidden">Search document text</span><input autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setSelected(''); }} placeholder="Search this document…" /><button className="icon-button" aria-label="Close search" onClick={() => { setSearchOpen(false); setQuery(''); }}><X size={18} /></button></label><span>{query ? `${matches.length}${matches.length === 30 ? '+' : ''} matching passages` : 'Type to show only matching text'}</span></div>}
           <div className="page-toolbar">{active.kind === 'pdf' ? <div className="page-controls"><button className="icon-button" disabled={page <= 1} onClick={() => goToPage(page - 1)} aria-label="Previous page"><ChevronLeft size={19} /></button><form className="page-jump" onSubmit={(event) => { event.preventDefault(); goToPage(Number(pageInput)); }}><label><span className="visually-hidden">Page number</span><input inputMode="numeric" value={pageInput} onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ''))} onBlur={() => goToPage(Number(pageInput) || page)} /></label><span>/ {active.pageCount}</span></form><button className="icon-button" disabled={page >= active.pageCount} onClick={() => goToPage(page + 1)} aria-label="Next page"><ChevronRight size={19} /></button><button className={`icon-button ${outlineOpen ? 'is-on' : ''}`} aria-pressed={outlineOpen} onClick={() => setOutlineOpen(!outlineOpen)} aria-label="Contents" title="Contents"><ListTree size={18} /></button><button className="icon-button" onClick={() => setRotation((rotation + 90) % 360)} aria-label="Rotate page" title="Rotate (R)"><RotateCw size={18} /></button><button className="icon-button" onClick={() => setFitToken(fitToken + 1)} aria-label="Fit to width" title="Fit width (W)"><MoveHorizontal size={18} /></button><button className="button quiet" type="button" onClick={() => setShowThumbnails(!showThumbnails)} aria-pressed={showThumbnails}>Thumbnails</button><button className="button quiet" type="button" onClick={() => setViewMode(viewMode === 'single' ? 'continuous' : viewMode === 'continuous' ? 'two-page' : 'single')}>View: {viewMode}</button></div> : <span>EXTRACTED TEXT</span>}<span className="zoom-hint">Ctrl + scroll to zoom</span><div className="zoom-controls"><button className="icon-button" disabled={zoom <= 0.6} onClick={() => changeZoom(zoom - 0.2)} aria-label="Zoom out"><Minus size={17} /></button><span>{Math.round(zoom * 100)}%</span><button className="icon-button" disabled={zoom >= 2} onClick={() => changeZoom(zoom + 0.2)} aria-label="Zoom in"><Plus size={17} /></button></div></div>
           {active.kind === 'pdf' && <><DrawingToolbar tool={tool} color={color} size={size} opacity={opacity} canUndo={strokes.length > 0} canRedo={redoStack.length > 0} hasStrokes={strokes.length > 0} onTool={(next) => { setTool(next); setSelected(''); }} onColor={setColor} onSize={setSize} onOpacity={setOpacity} onUndo={undoDrawing} onRedo={redoDrawing} onClear={() => { if (window.confirm('Clear all drawings on this page?')) updateStrokes([]); }} /><ExportMarkedPage document={active} page={page} rotation={rotation} strokes={strokes} /></>}
