@@ -66,6 +66,19 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     if (Number.isFinite(fit) && fit > 0) onFitZoom(Number(fit.toFixed(2)));
   }, [fitToken]);
 
+  // Phone fix: a page wider than the screen made the browser shrink the whole app.
+  // Fit it to the available width once per opened document.
+  const autoFitFor = useRef<unknown>(null);
+  useEffect(() => {
+    if (!onFitZoom || !size_.width || !wrapRef.current || autoFitFor.current === document) return;
+    autoFitFor.current = document;
+    const available = wrapRef.current.clientWidth - 24;
+    if (available > 0 && size_.width > available) {
+      const fit = available / (size_.width / zoom);
+      if (Number.isFinite(fit) && fit > 0) onFitZoom(Number(Math.max(0.25, fit).toFixed(2)));
+    }
+  }, [document, size_.width]);
+
   function selectedText() {
     const value = window.getSelection()?.toString().trim() || '';
     if (value) onSelect(value);
@@ -96,7 +109,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} onPinchZoom={onFitZoom ? (ratio) => onFitZoom(Number(Math.max(0.6, Math.min(2, zoom * ratio)).toFixed(2))) : undefined} />
+        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} onPinchZoom={onFitZoom ? (ratio) => onFitZoom(Number(Math.max(0.25, Math.min(2, zoom * ratio)).toFixed(2))) : undefined} />
         {overlay}
       </div>
     </div>

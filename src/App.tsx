@@ -116,7 +116,7 @@ export default function App() {
     setPage(next); setSelected('');
     if (activeId) setDocuments((current) => current.map((doc) => doc.id === activeId && doc.lastPage !== next ? { ...doc, lastPage: next } : doc));
   }, [pageCount, activeId]);
-  const fitZoom = useCallback((value: number) => setZoom(Math.max(0.6, Math.min(2, Math.round(value * 100) / 100))), []);
+  const fitZoom = useCallback((value: number) => setZoom(Math.max(0.25, Math.min(2, Math.round(value * 100) / 100))), []);
   useEffect(() => { setPageInput(String(page)); }, [page]);
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function App() {
       else if (event.key === 'Home') { event.preventDefault(); goToPage(1); }
       else if (event.key === 'End') { event.preventDefault(); goToPage(active.pageCount); }
       else if (event.key === '+' || event.key === '=') setZoom((z) => Math.min(2, z + 0.2));
-      else if (event.key === '-') setZoom((z) => Math.max(0.6, z - 0.2));
+      else if (event.key === '-') setZoom((z) => Math.max(0.25, z - 0.2));
       else if (event.key.toLowerCase() === 'r') setRotation((r) => (r + 90) % 360);
       else if (event.key.toLowerCase() === 'w') setFitToken((t) => t + 1);
     }
@@ -200,7 +200,7 @@ export default function App() {
     setDocuments(remaining);
     if (activeId === id) { setActiveId(remaining[0]?.id ?? ''); resetReader(); setPage(remaining[0]?.lastPage ?? 1); }
   }
-  function changeZoom(value: number) { setZoom(Math.max(0.6, Math.min(2, value))); }
+  function changeZoom(value: number) { setZoom(Math.max(0.25, Math.min(2, value))); }
   function onReaderWheel(event: React.WheelEvent) {
     if (active && (event.ctrlKey || event.metaKey)) { event.preventDefault(); changeZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1)); }
   }
