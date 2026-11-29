@@ -13,7 +13,7 @@ export default function ExportDialog({ document, page, initialNotes = '', onClos
   const [downloaded, setDownloaded] = useState(false);
   const location = document.kind === 'pdf' ? `Page ${page} of ${document.pageCount}` : 'Extracted text';
   const title = `Notes for ${document.name}`;
-  const content = [title, location, '', notes.trim(), '', 'Created with Ghost Reader. AI answers may contain mistakes.'].join('\n');
+  const content = [title, location, '', notes.trim(), '', 'Created with PipReader. AI answers may contain mistakes.'].join('\n');
   function download() {
     const blob = format === 'pdf' ? makePdf(title, content.slice(title.length + 1)) : new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
