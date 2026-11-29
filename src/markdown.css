@@ -2,4 +2,11 @@
 .markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6{font-family:'Manrope',Inter,system-ui,sans-serif;font-weight:800;line-height:1.2;margin:1.2em 0 .5em}
 .markdown-body h1{font-size:1.9em}.markdown-body h2{font-size:1.5em}.markdown-body h3{font-size:1.25em}
 .markdown-body p,.markdown-body ul,.markdown-body ol{margin:.7em 0}
-.markdown-body ul,.markdown-body ol{padding
+.markdown-body ul,.markdown-body ol{padding-left:1.5em}
+.markdown-body li{margin:.25em 0}
+.markdown-body a{color:#0E8A7D;text-decoration:underline}
+.markdown-body code{background:#EFE9DC;border-radius:6px;padding:.1em .35em;font-family:ui-monospace,Menlo,monospace;font-size:.92em}
+.markdown-body pre{background:#2D3130;color:#F7F2E7;border-radius:10px;padding:12px 16px;overflow-x:auto}
+.markdown-body pre code{background:none;padding:0;color:inherit}
+.markdown-body blockquote{border-left:4px solid #A3C9C4;margin:.8em 0;padding:.1em 1em;color:#6B6862}
+.markdown-body hr{border:0;border-top:1px solid #DDD5C6;margin:1.2em 0}
