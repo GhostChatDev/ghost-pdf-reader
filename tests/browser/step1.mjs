@@ -35,6 +35,8 @@ try {
     addMore.click().catch(() => {}),
   ]);
   check(Boolean(chooser), 'Add More opens the file picker at 1280px');
+  const leftOver = await page.locator('[data-testid="file-input"]').evaluate((el) => el.value);
+  check(leftOver === '', `Add More clears the previous selection so the same file can be picked again (value was "${leftOver}")`);
   check(errors.length === 0, `no uncaught page errors ${errors.join('|')}`);
 } finally {
   await browser.close();
