@@ -13,6 +13,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base);
+  await page.getByRole('button', { name: 'Get Started' }).click();
   await page.locator('[data-testid="file-input"]').setInputFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(md) });
 
   // Test 1: a real heading, not "# Hello Pip"
