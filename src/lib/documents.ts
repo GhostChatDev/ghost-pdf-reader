@@ -19,6 +19,7 @@ export type ReaderDocument = {
   lastPage?: number;
 };
 import { extensions, fileProblem } from './search';
+import { imageExtensions, imageFileToPdf } from './image-pdf';
 export { extensions, matchingPage, matchingSnippets } from './search';
 export const accept = extensions.map((extension) => `.${extension}`).join(',');
 
@@ -48,10 +49,13 @@ export async function parseDocument(file: File, password?: string): Promise<Read
   const id = `${file.name}:${file.size}:${documentKey(await file.arrayBuffer())}`;
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
-  if (extension === 'pdf') {
+  const isImage = imageExtensions.includes(extension);
+  if (extension === 'pdf' || isImage) {
     let pdf: pdfjs.PDFDocumentProxy;
     try {
-      pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), password: password || undefined }).promise;
+      // Images become a one-page PDF in the browser, so zoom, drawing and export all work on them.
+      const data = isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
+      pdf = await pdfjs.getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
     } catch (error) {
       const err = error as { name?: string; code?: number; message?: string };
       if (err?.name === 'PasswordException' || /password/i.test(err?.message ?? '')) {
