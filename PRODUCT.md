@@ -1,17 +1,17 @@
-# Ghost Reader product brief
+# PipReader product brief
 
 ## Product definition
-- **Working name:** Ghost Reader.
+- **Working name:** PipReader.
 - **Description:** A private, local-first document reader for opening and searching everyday files.
 - **Audience:** People who want a focused reading workspace without creating an account.
 - **Stage:** Reader and AI MVP, with basic exports and launch configuration. Public launch still requires the safeguards below.
 
 ## Current scope
-- Import PDF, TXT, DOCX, CSV and XLSX by file picker or drag and drop.
+- Import PDF, TXT, MD (Markdown), DOCX, CSV, XLSX and any other text-based file by file picker or drag and drop.
 - Render PDFs as pages; extract their text for searching.
-- Render plain-text and structured documents in a readable paged view.
+- Render Markdown and all other plain-text/structured documents in a readable paged view.
 - Keep a file list during the current visit, with page navigation, zoom and search.
-- Explain unsupported formats and file-reading failures clearly.
+- Explain file-reading failures clearly.
 
 ## Current AI and export scope
 - Optional document questions, summaries and selected-text explanations use a configurable OpenRouter model through the server route, with page excerpts and cancellation.

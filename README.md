@@ -1,6 +1,6 @@
-# Ghost Reader
+# PipReader
 
-A private, local-first React 19 + TypeScript + Vite document reader for PDF, TXT, DOCX, CSV and XLSX. Files stay in the current browser tab; refresh clears the library and page drawings. PDF pen/highlighter/eraser strokes support colours, size, opacity, pressure (where available), undo and redo.
+A private, local-first React 19 + TypeScript + Vite document reader for PDF, TXT, Markdown (MD), DOCX, CSV, XLSX and any other text-based file. Files stay in the current browser tab; refresh clears the library and page drawings. PDF pen/highlighter/eraser strokes support colours, size, opacity, pressure (where available), undo and redo.
 
 ## Run
 

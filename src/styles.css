@@ -14,10 +14,10 @@
 .welcome-privacy{margin-top:12px !important;font-size:14px !important;max-width:46ch}
 @media(max-width:680px){.welcome-points{text-align:left}}
 @media(min-width:761px) and (max-width:1000px){.welcome{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.welcome-copy{max-width:32rem}.welcome-points{text-align:left}.mascot-hero{grid-row:1;min-height:220px}.mascot-hero .pip{width:200px}.mascot-dots{width:210px;height:210px}}
+.welcome-eyebrow{margin:0 0 8px;color:var(--aqua);font-weight:700;font-size:14px;letter-spacing:.4px}
+.journey-card{grid-column:1/-1;background:#2D3130;color:#fff;border-radius:16px;padding:16px 18px;min-width:0}.journey-card h2{margin:0 0 10px;font-size:18px}.journey-card ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.journey-item{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 12px;border:1px solid #ffffff2a;border-radius:10px;background:#ffffff12;color:#fff;text-align:left}.journey-item:hover{background:#ffffff22}.journey-item>span{flex:1;min-width:0;display:flex;flex-direction:column}.journey-item strong{overflow-wrap:anywhere;font-size:14px}.journey-item small{color:#A3C9C4;font-size:13px;font-variant-numeric:tabular-nums}.journey-item svg{flex:none;color:#A3C9C4}
+.citation-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.citation-chip{min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid var(--aqua);background:#0E8A7D;color:#fff;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}.citation-chip:hover{background:#0b7166}
 @media(max-width:680px){.topbar{flex-wrap:wrap;height:auto;min-height:var(--topbar);padding:8px 12px}.brand{margin-right:auto}.search-toggle{margin-left:0}.topbar>.button{white-space:nowrap}.topbar .top-open{margin-left:0}.welcome{min-height:calc(100dvh - var(--topbar))}.page-toolbar{flex-wrap:wrap}}
-.theme-sepia{--bg:#f2e8d5;--surface:#f7efdf;--ink:#2d251e;--muted:#685b4e;--border:#d8cbb4}
-.theme-dark{--bg:#1d2120;--surface:#262b2a;--ink:#f3efe6;--muted:#b2ada3;--border:#3b4240}
-.theme-dark .topbar,.theme-dark .library,.theme-dark .page-toolbar,.theme-dark .drawing-toolbar,.theme-dark .import-dialog,.theme-dark .privacy-dialog,.theme-dark .export-dialog,.theme-dark .text-reader,.theme-dark .filtered-text{background:#262b2a;color:#f3efe6}
 @media print{.topbar,.library,.document-toolbar,.page-toolbar,.drawing-toolbar,.search-panel,.ai-panel{display:none!important}.workspace{display:block}.pdf-stage{height:auto;overflow:visible;margin:0}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 
@@ -28,8 +28,9 @@
 .library-filter{flex:0 0 44px;min-width:44px;min-height:44px;padding:0}
 .file-list{min-width:0}
 .file-list>li{min-width:0;display:flex;align-items:center;gap:2px}
-.file-open{min-width:0;flex:1 1 auto;overflow:hidden;text-align:left}
-.file-open>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-open{min-width:0;flex:1 1 100%;width:100%;max-width:100%;overflow:hidden;text-align:left}
+.file-open>span{min-width:0;max-width:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.library,.library>*{max-width:100%;min-width:0}
 .file-list>li>.icon-button{flex:0 0 32px;min-width:32px;min-height:44px;padding:0}
 .library-no-results{margin:12px 4px;padding:12px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:14px;line-height:1.45}
 @media(max-width:680px){.topbar{flex-wrap:wrap;height:auto;min-height:var(--topbar);padding-top:8px;padding-bottom:8px}.top-open{min-height:44px}.file-list>li>.icon-button{flex-basis:36px;min-width:36px}.library-filters input{min-height:44px}}
@@ -40,14 +41,15 @@
 .file-copy small{overflow-wrap:anywhere}
 
 /* PWA install prompt */
-.install-prompt{position:fixed;bottom:18px;right:18px;z-index:26;display:flex;align-items:center;gap:12px;max-width:min(94vw,430px);padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 40px #14201c30;animation:rise .22s ease-out}
+.install-prompt{position:fixed;bottom:18px;right:18px;z-index:26;display:grid;grid-template-columns:44px minmax(0,1fr) auto 36px;align-items:center;gap:12px;width:min(94vw,690px);padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 40px #14201c30;animation:rise .22s ease-out}
 .install-icon{width:44px;height:44px;border-radius:12px;flex-shrink:0;object-fit:cover}
-.install-copy{flex:1;min-width:0}
+.install-copy{min-width:0}
 .install-copy strong{display:block;font:800 15px 'Manrope';color:var(--ink);margin-bottom:3px}
-.install-copy p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+.install-copy p{margin:0;font-size:14px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 .install-steps{display:grid;gap:4px}
 .install-steps span{display:flex;align-items:center;gap:6px;font-size:14px}
 .install-steps b{color:var(--ink)}
-.install-btn{min-height:44px;flex-shrink:0;padding:0 16px;gap:6px}
-.install-prompt>.icon-button{flex-shrink:0;align-self:flex-start}
-@media(max-width:680px){.install-prompt{left:12px;right:12px;bottom:12px;max-width:none;padding:12px 14px;gap:10px}.install-icon{width:38px;height:38px}.install-copy strong{font-size:14px}.install-copy p{font-size:14px}.install-steps span{font-size:14px}}
+.install-actions{display:flex;align-items:center;min-width:0}
+.install-btn{min-height:44px;flex-shrink:0;padding:0 16px;gap:6px;white-space:nowrap}
+.install-prompt>.icon-button{flex-shrink:0;align-self:center}
+@media(max-width:1000px){.install-prompt{left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;width:auto;max-width:calc(100vw - 24px);min-width:0;padding:14px;box-sizing:border-box}.install-icon{width:40px;height:40px}.install-copy{flex:1 1 calc(100% - 96px);min-width:0;padding:0 32px 0 0;overflow-wrap:anywhere}.install-prompt>.icon-button{position:absolute;right:8px;top:8px}.install-actions{flex:1 1 100%;width:100%}.install-btn{display:flex;justify-content:center;width:100%;min-width:0;max-width:100%;min-height:46px;box-sizing:border-box;white-space:normal}.install-copy strong{font-size:14px}.install-copy p{font-size:14px}.install-steps span{font-size:14px}}

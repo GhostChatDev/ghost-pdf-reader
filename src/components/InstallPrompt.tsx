@@ -51,19 +51,21 @@ export function InstallPrompt() {
       <div className="install-copy">
         <strong>Install PipReader</strong>
         {mode === 'ios' || (mode === 'idle' && isIOS) ? (
-          <p className="install-steps">
+          <div className="install-steps">
             <span><Share size={13} aria-hidden="true" /> Tap <b>Share</b> in Safari</span>
             <span><Plus size={13} aria-hidden="true" /> Choose <b>Add to Home Screen</b></span>
             <span>Tap <b>Add</b> — opens like a native app, offline-ready.</span>
-          </p>
+          </div>
         ) : (
           <p>Read, annotate, and open your library offline. Files stay on this device.</p>
         )}
       </div>
       {mode === 'install' && (
-        <button type="button" className="button pdf-button install-btn" onClick={() => void install()}>
-          <Download size={15} aria-hidden="true" /> Install
-        </button>
+        <div className="install-actions">
+          <button type="button" className="button pdf-button install-btn" onClick={() => void install()}>
+            <Download size={15} aria-hidden="true" /> Install
+          </button>
+        </div>
       )}
       <button type="button" className="icon-button" aria-label="Dismiss install prompt" onClick={() => setMode('done')}>
         <X size={16} aria-hidden="true" />

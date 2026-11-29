@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#191f1c"/><path d="M16 51V29a16 16 0 0 1 32 0v22l-5-4-5 4-6-4-6 4-5-4z" fill="#b8d8b0"/><circle cx="25" cy="29" r="2" fill="#152219"/><circle cx="39" cy="29" r="2" fill="#152219"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="PipReader logo: Pip the cat holding a page">
+  <rect width="256" height="256" rx="56" fill="#F7F2E7"/>
+  <path d="M196 196c22-4 30-22 20-34-6-8-16-6-16 2" fill="none" stroke="#2D3130" stroke-width="8" stroke-linecap="round"/>
+  <path d="M52 92 46 28l52 34M204 92l6-64-52 34" fill="#FAF6EE" stroke="#2D3130" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M56 80 54 44l28 20M200 80l2-36-28 20" fill="#A3C9C4"/>
+  <rect x="38" y="54" width="180" height="170" rx="78" fill="#FAF6EE" stroke="#2D3130" stroke-width="9"/>
+  <path d="M43 150c20 16 50 22 85 22s65-6 85-22v14c0 32-30 56-70 56h-30c-40 0-70-24-70-56z" fill="#A3C9C4"/>
+  <rect x="38" y="54" width="180" height="170" rx="78" fill="none" stroke="#2D3130" stroke-width="9"/>
+  <ellipse cx="92" cy="118" rx="17" ry="20" fill="#2D3130"/><ellipse cx="164" cy="118" rx="17" ry="20" fill="#2D3130"/>
+  <circle cx="98" cy="110" r="6" fill="#fff"/><circle cx="170" cy="110" r="6" fill="#fff"/>
+  <ellipse cx="70" cy="148" rx="13" ry="8" fill="#F2A9A0"/><ellipse cx="186" cy="148" rx="13" ry="8" fill="#F2A9A0"/>
+  <path d="M123 138h10l-5 6z" fill="#2D3130"/>
+  <path d="M108 150c10 10 30 10 40 0" fill="none" stroke="#2D3130" stroke-width="6" stroke-linecap="round"/>
+  <g transform="rotate(-10 176 196)">
+    <rect x="150" y="160" width="56" height="70" rx="6" fill="#fff" stroke="#2D3130" stroke-width="7"/>
+    <path d="M162 180h32M162 194h32M162 208h22" stroke="#E65C4F" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

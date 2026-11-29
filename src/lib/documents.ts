@@ -1,6 +1,4 @@
 import * as pdfjs from 'pdfjs-dist';
-import mammoth from 'mammoth';
-import * as XLSX from 'xlsx';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { documentKey } from './storage';
 
@@ -32,7 +30,12 @@ export function formatBytes(bytes: number) {
 
 async function getOfficeText(file: File, extension: string) {
   const buffer = await file.arrayBuffer();
-  if (extension === 'docx') return (await mammoth.extractRawText({ arrayBuffer: buffer })).value;
+  // Loaded on demand so the first page load stays small.
+  if (extension === 'docx') {
+    const mammoth = (await import('mammoth')).default;
+    return (await mammoth.extractRawText({ arrayBuffer: buffer })).value;
+  }
+  const XLSX = await import('xlsx');
   const workbook = XLSX.read(buffer, { type: 'array' });
   return workbook.SheetNames.map((name) => {
     const sheet = workbook.Sheets[name];
@@ -64,9 +67,10 @@ export async function parseDocument(file: File, password?: string): Promise<Read
     }
     return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
   }
-  const text = extension === 'txt' || extension === 'md' || extension === 'markdown' || extension === 'csv'
-    ? await file.text()
-    : await getOfficeText(file, extension);
+  // Markdown and every other text-based type are read as plain text; only DOCX/XLSX need a parser.
+  const isOffice = extension === 'docx' || extension === 'xlsx';
+  const isPlainText = extension === 'txt' || extension === 'md' || extension === 'markdown' || extension === 'csv' || !isOffice;
+  const text = isPlainText ? await file.text() : await getOfficeText(file, extension);
   return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'text', text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
 }
 
