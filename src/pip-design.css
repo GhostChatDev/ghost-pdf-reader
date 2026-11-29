@@ -95,8 +95,6 @@
 .file-open small{font-variant-numeric:tabular-nums}
 
 /* Motion: entrances and feedback, removed under reduced motion */
-.crash-screen{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:var(--bg,#F7F2E7);color:var(--ink,#2D3130)}
-.crash-screen h1{font:800 28px/1.2 'Manrope',sans-serif;margin:0}
 @keyframes pip-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes pip-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .reader-area .welcome>*{animation:pip-rise .42s ease-out both}
