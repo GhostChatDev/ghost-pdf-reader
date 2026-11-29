@@ -75,7 +75,7 @@ export async function parseDocument(file: File, password?: string): Promise<Read
   const isOffice = extension === 'docx' || extension === 'xlsx';
   const isPlainText = extension === 'txt' || extension === 'md' || extension === 'markdown' || extension === 'csv' || !isOffice;
   const text = isPlainText ? await file.text() : await getOfficeText(file, extension);
-  return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'text', text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
+  return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'text', file, text, pageCount: 1, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
 }
 
 export async function fetchDocumentFromUrl(rawUrl: string, password?: string): Promise<ReaderDocument> {
