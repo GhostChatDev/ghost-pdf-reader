@@ -8,7 +8,7 @@ import { rasterizePage } from '../lib/markup';
 // or export just the current page as a PNG. All rendering happens in the browser;
 // the original PDF is never modified.
 export default function ExportMarkedPage({ document, page, rotation, strokes }: {
-  document: ReaderDocument; page: number; rotation: number; strokes: Record<number, Stroke[]>;
+  document: ReaderDocument; page: number; rotation: number; strokes: Stroke[];
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -18,7 +18,7 @@ export default function ExportMarkedPage({ document, page, rotation, strokes }: 
     setBusy(true); setError('');
     try {
       const pdfPage = await document.pdf.getPage(page);
-      const canvas = await rasterizePage(pdfPage, rotation, strokes[page] || []);
+      const canvas = await rasterizePage(pdfPage, rotation, strokes);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('The image could not be created.');
       const url = URL.createObjectURL(blob);
@@ -39,9 +39,9 @@ export default function ExportMarkedPage({ document, page, rotation, strokes }: 
       // Build a minimal single-file PDF containing every page as a JPEG image.
       // This produces a valid, self-contained flattened PDF without external deps.
       const pages: { width: number; height: number; jpegBytes: Uint8Array }[] = [];
-      for (let p = 1; p <= document.pages; p++) {
+      for (let p = 1; p <= document.pageCount; p++) {
         const pdfPage = await document.pdf.getPage(p);
-        const canvas = await rasterizePage(pdfPage, rotation, strokes[p] || []);
+        const canvas = await rasterizePage(pdfPage, rotation, p === page ? strokes : []);
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
         if (!blob) throw new Error(`Page ${p} could not be rasterized.`);
         pages.push({ width: canvas.width, height: canvas.height, jpegBytes: new Uint8Array(await blob.arrayBuffer()) });

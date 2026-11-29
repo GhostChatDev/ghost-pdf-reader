@@ -13,6 +13,7 @@ import type { DrawingTool, Stroke } from './components/DrawingTools';
 import { accept, fetchDocumentFromUrl, formatBytes, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
+import { documentKey, sessionGet, sessionSet } from './lib/storage';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
@@ -34,9 +35,8 @@ export default function App() {
   const [color, setColor] = useState('#172a26');
   const [size, setSize] = useState(6);
   const [opacity, setOpacity] = useState(0.85);
-  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>(() => {
-    try { return JSON.parse(localStorage.getItem('pipreader.drawings') || '{}') as Record<string, Stroke[]>; } catch { return {}; }
-  });
+  const [drawings, setDrawings] = useState<Record<string, Stroke[]>>(() => sessionGet('pipreader.drawingsByDocument', {}));
+
   const [viewMode, setViewMode] = useState<'single' | 'continuous' | 'two-page'>('single');
   const [showThumbnails, setShowThumbnails] = useState(false);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
@@ -53,21 +53,30 @@ export default function App() {
   const [sharedUrl, setSharedUrl] = useState('');
   const [libraryFilter, setLibraryFilter] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [theme, setTheme] = useState<'warm' | 'sepia' | 'dark'>(() => {
-    try { return (localStorage.getItem('pipreader.theme') as 'warm' | 'sepia' | 'dark') || 'warm'; } catch { return 'warm'; }
-  });
+  const [theme, setTheme] = useState<'warm' | 'sepia' | 'dark'>(() => sessionGet<'warm' | 'sepia' | 'dark'>('pipreader.theme', 'warm'));
 
   useEffect(() => {
-    try { localStorage.setItem('pipreader.theme', theme); } catch { /* storage may be unavailable */ }
+    sessionSet('pipreader.theme', theme);
   }, [theme]);
   useEffect(() => {
-    try { localStorage.setItem('pipreader.drawings', JSON.stringify(drawings)); } catch { /* storage may be unavailable */ }
+    sessionSet('pipreader.drawingsByDocument', drawings);
   }, [drawings]);
 
   const active = documents.find((document) => document.id === activeId);
+  // Per-document reading memory: switching files resumes the last page and restores bookmarks.
+  const pageMemory = useRef<Record<string, number>>({});
+  useEffect(() => { if (activeId) pageMemory.current[activeId] = page; }, [activeId, page]);
+  useEffect(() => {
+    if (!active) return;
+    const remembered = pageMemory.current[active.id] ?? active.lastPage ?? sessionGet<number>(`pipreader.pos.${active.id}`, 1);
+    if (remembered > 1 && page === 1) setPage(Math.min(remembered, active.pageCount));
+  // Only when the active document changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId]);
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
   const matches = matchingSnippets(active?.text ?? readableText, query);
-  const drawingKey = active ? `${active.id}:${page}` : '';
+  const documentId = active ? documentKey(active) : '';
+  const drawingKey = active ? `${documentId}:${page}` : '';
   const strokes = drawings[drawingKey] ?? [];
   const changePageText = useCallback((text: string) => setPageText(text), []);
   function updateStrokes(next: Stroke[]) { setDrawings((current) => ({ ...current, [drawingKey]: next })); setRedoStack([]); }
@@ -111,6 +120,7 @@ export default function App() {
     try {
       const { imported, errors } = await importEach(Array.from(files), (file) => parseDocument(file, pdfPassword || undefined));
       if (imported.length) {
+        imported.forEach((doc) => sessionSet(`pipreader.pos.${doc.id}`, 1));
         setDocuments((current) => [...current, ...imported]);
         setActiveId(imported[0].id); resetReader(); setLibraryOpen(false);
         if (askAfterImport) { setAiOpen(true); setAskAfterImport(false); }
@@ -125,6 +135,7 @@ export default function App() {
     try {
       const doc = await fetchDocumentFromUrl(sharedUrl, pdfPassword || undefined);
       setDocuments((current) => [...current, doc]);
+      sessionSet(`pipreader.pos.${doc.id}`, 1);
       setActiveId(doc.id); resetReader(); setLibraryOpen(false); setSharedUrl('');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to open that link.'); }
     finally { setLoading(false); }
@@ -149,7 +160,7 @@ export default function App() {
   function duplicateDocument(id: string) {
     const target = documents.find((d) => d.id === id);
     if (!target) return;
-    const copy: ReaderDocument = { ...target, id: `${target.id}-copy-${Date.now()}`, name: `${target.name} (Copy)` };
+    const copy: ReaderDocument = { ...target, instanceId: crypto.randomUUID(), id: `${target.id}-copy-${Date.now()}`, name: `${target.name} (Copy)`, bookmarks: [] };
     setDocuments((current) => [...current, copy]);
   }
   function resetReader() { setPage(1); setZoom(1); setQuery(''); setPageText(''); setSelected(''); setSearchOpen(false); setAiAnswer(''); setRotation(0); setHitQuery(''); setOutlineOpen(false); }

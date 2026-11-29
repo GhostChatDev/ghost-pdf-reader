@@ -1,11 +1,12 @@
 // Stable document key derived from content, not a random UUID.
 // The same file re-opened in the same session produces the same key, so
 // annotations and chat history can be matched to it.
-export function documentKey(bytes: ArrayBuffer): string {
-  const view = new Uint8Array(bytes);
+export function documentKey(bytes: ArrayBuffer | { file?: File | null }): string {
+  const source = bytes instanceof ArrayBuffer ? bytes : bytes.file;
+  const view = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(0);
   let hash = 5381;
   for (let i = 0; i < view.length; i++) hash = ((hash << 5) + hash + view[i]) >>> 0;
-  return hash.toString(36);
+  return source && !(source instanceof ArrayBuffer) ? `${source.name}:${source.size}:${hash.toString(36)}` : hash.toString(36);
 }
 
 // Session-scoped storage helpers. Data lives only for the lifetime of this tab,

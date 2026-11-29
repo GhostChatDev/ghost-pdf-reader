@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 import { DrawingLayer } from './DrawingTools';
@@ -27,10 +26,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   const wrapRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<TextItem[]>([]);
   const [size_, setSize] = useState({ width: 0, height: 0 });
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!document.pdf) return;
     let alive = true;
+    setError('');
     void document.pdf.getPage(page).then(async (pdfPage) => {
       if (!alive) return;
       const viewport = pdfPage.getViewport({ scale: zoom, rotation: (pdfPage.rotate + rotation) % 360 });
@@ -52,6 +53,8 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         return { text: item.str, left: x, top: scale1.height - y, width: item.width, height: h, fontSize: h };
       });
       if (alive) { setItems(next); onText(next.map((item) => item.text).join(' ')); }
+    }).catch((reason) => {
+      if (alive) setError(reason instanceof Error ? reason.message : 'Unable to render this PDF page.');
     });
     return () => { alive = false; };
   }, [document, page, zoom, rotation]);
@@ -82,6 +85,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
 
   return (
     <div className="pdf-page-wrap" ref={wrapRef} style={{ position: 'relative' }}>
+      {error && <div className="reader-status" role="alert">{error}</div>}
       <div className="page-toolbar">
         <span>Page {page}</span>
         <button className="button quiet" disabled={!selected} onClick={copy}>Copy selection</button>
@@ -128,8 +132,7 @@ export default function PdfViewer(props: Props) {
   const { document, page, viewMode = 'single', showThumbnails = false, onPageSelect, fitToken, onFitZoom, ...pageProps } = props;
   const continuousRef = useRef<HTMLDivElement>(null);
 
-  if (document.loading) return <p className="empty-state"><LoaderCircle className="spin" /> Reading your file…</p>;
-  if (!document.pdf) return <div className="text-document"><h2>{document.name}</h2><pre>{document.pagesText[0]}</pre></div>;
+  if (!document.pdf) return <div className="text-document"><h2>{document.name}</h2><pre>{document.text}</pre></div>;
 
   const goTo = (p: number) => onPageSelect?.(p);
 
@@ -139,13 +142,13 @@ export default function PdfViewer(props: Props) {
       <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
         {showThumbnails && (
           <nav className="thumbnail-strip" aria-label="Page thumbnails">
-            {Array.from({ length: document.pages }, (_, i) => i + 1).map((p) => (
-              <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => { goTo(p); document.getElementById?.(`pdf-page-${p}`)?.scrollIntoView({ behavior: 'smooth' }); continuousRef.current?.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth' }); }} />
+            {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
+              <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => { goTo(p); globalThis.document?.getElementById?.(`pdf-page-${p}`)?.scrollIntoView({ behavior: 'smooth' }); continuousRef.current?.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth' }); }} />
             ))}
           </nav>
         )}
         <div className="continuous-scroll" ref={continuousRef} style={{ overflowY: 'auto', maxHeight: '80vh' }}>
-          {Array.from({ length: document.pages }, (_, i) => i + 1).map((p) => (
+          {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
             <div key={p} data-page={p} id={`pdf-page-${p}`}>
               <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={p === 1 ? onFitZoom : undefined} />
             </div>
@@ -157,12 +160,12 @@ export default function PdfViewer(props: Props) {
 
   // Two-page spread: both pages are fully interactive PdfPage instances.
   if (viewMode === 'two-page') {
-    const secondPage = Math.min(document.pages, page + 1);
+    const secondPage = Math.min(document.pageCount, page + 1);
     return (
       <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
         {showThumbnails && (
           <nav className="thumbnail-strip" aria-label="Page thumbnails">
-            {Array.from({ length: document.pages }, (_, i) => i + 1).map((p) => (
+            {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
               <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => goTo(p)} />
             ))}
           </nav>
@@ -182,7 +185,7 @@ export default function PdfViewer(props: Props) {
     <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
       {showThumbnails && (
         <nav className="thumbnail-strip" aria-label="Page thumbnails">
-          {Array.from({ length: document.pages }, (_, i) => i + 1).map((p) => (
+          {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
             <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => goTo(p)} />
           ))}
         </nav>
