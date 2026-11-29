@@ -22,7 +22,6 @@ A square app icon filling the whole square edge to edge, one simple friendly ori
 
 ## design/pipreader-mobile-reference.jpg
 - Picture made 2026-11-29 with Nano Banana 2 Lite (google/gemini-3.1-flash-lite-image), aspect 9:16
-- Palette: `#F7F2E7`, `#0E8A7D`, `#A3C9C4`, `#E65C4F`, `#2D3130`, `#EFE9DC` (layout and visual style prioritized over exact small text)
 - Cost: $0.04
 - Prompt, word for word:
 
