@@ -1,4 +1,4 @@
-const CACHE = 'pipreader-v4';
+const CACHE = 'pipreader-v5';
 // Relative to this worker's location, so the cache list works at / and under /ghost-pdf-reader/.
 const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon.jpg'];
 
