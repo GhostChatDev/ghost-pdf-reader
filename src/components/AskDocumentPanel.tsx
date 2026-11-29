@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
+import { sessionGet, sessionSet } from '../lib/storage';
 
 type Chunk = { page: number; text: string };
 type HistoryEntry = { prompt: string; answer: string; sources: Chunk[] };
@@ -27,7 +28,9 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   const [progress, setProgress] = useState('');
   const [sources, setSources] = useState<Chunk[]>([]);
   const [consent, setConsent] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const historyKey = `pipreader.history.${document.instanceId || document.id}`;
+  const [history, setHistory] = useState<HistoryEntry[]>(() => sessionGet<HistoryEntry[]>(historyKey, []));
+  useEffect(() => { sessionSet(historyKey, history); }, [historyKey, history]);
   const [action, setAction] = useState('Find names, dates, definitions, decisions, and action items.');
   const [language, setLanguage] = useState('Spanish');
   const controller = useRef<AbortController | null>(null);
@@ -104,7 +107,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     {action.includes('{language}') && <label>Target language <input value={language} maxLength={80} onChange={(event) => setLanguage(event.target.value)} /></label>}
     <p>Actions use the selected passage when it can be located, otherwise up to six excerpts; they may not cover the entire document.</p>
     <button type="button" className="button quiet" disabled={busy || !consent || !chunks.length || (action.includes('{language}') && !language.trim())} onClick={() => void ask('action')}>Run action</button>
-    {history.length > 0 && <section aria-label="Current session history"><h3>Current session history</h3>{history.map((entry, index) => <details key={index}><summary>{entry.prompt}</summary><p className="ai-answer">{entry.answer}</p>{entry.sources.filter((source, i, all) => all.findIndex((item) => item.page === source.page) === i).map((source) => <button key={source.page} className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open page {source.page}</button>)}</details>)}<p>History is cleared when you close this panel.</p></section>}
+    {history.length > 0 && <section aria-label="Chat history for this document"><h3>Chat history for this document</h3>{history.map((entry, index) => <details key={index}><summary>{entry.prompt}</summary><p className="ai-answer">{entry.answer}</p>{entry.sources.filter((source, i, all) => all.findIndex((item) => item.page === source.page) === i).map((source) => <button key={source.page} className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open page {source.page}</button>)}</details>)}<p>History is kept in this tab's session storage; it clears when the tab closes.</p></section>}
     {busy && <div role="status"><p>{progress}</p><button className="button quiet" onClick={() => controller.current?.abort()}>Cancel request</button></div>}
     {error && <p role="alert">{error}</p>}
     {answer && <section aria-label="AI answer"><h3>Answer</h3><p className="ai-answer">{answer}</p><h3>Excerpts supplied — verify against the document</h3>{sources.filter((source, index, all) => all.findIndex((item) => item.page === source.page) === index).map((source) => <details key={source.page}><summary>Page {source.page}</summary><p>{source.text.slice(0, 400)}</p><button className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open source</button></details>)}<p>You can edit and export this answer with Save notes after closing this panel.</p></section>}
