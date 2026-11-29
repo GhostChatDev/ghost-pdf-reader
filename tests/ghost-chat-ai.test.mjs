@@ -29,3 +29,32 @@ test('the panel asks through Ghost Chat when inside it, and says what to do for 
 test('on its own (GitHub Pages, no AI server) it points to Ghost Chat instead of a server error', () => {
   assert.match(panel, /AI works inside Ghost Chat: open ghostchat\.tech\/reader/);
 });
+
+// Review, 29 Nov 2026: Cancel (or closing the panel) only stopped PipReader waiting; Ghost Chat's request went on and
+// was charged. Now PipReader tells the Ghost Chat page to stop that question, and Ghost Chat refunds a stopped request.
+test('Cancel tells Ghost Chat to stop that question; an answered question is never cancelled', async () => {
+  const host = 'https://ghostchat.tech';
+  const posted = [];
+  const listeners = new Set();
+  const parent = { postMessage: (message, origin) => posted.push({ message, origin }) };
+  globalThis.window = { parent, addEventListener: (_type, listener) => listeners.add(listener), removeEventListener: (_type, listener) => listeners.delete(listener) };
+  try {
+    const { askThroughGhostChat } = await import('../src/lib/ghostchat.ts');
+    const first = new AbortController();
+    const asked = askThroughGhostChat(host, 'When is the deadline?', [{ page: 7, text: 'Applications close on 3 March.' }], first.signal);
+    const { id } = posted[0].message;
+    first.abort();
+    await assert.rejects(asked, { name: 'AbortError' });
+    assert.deepEqual(posted[1], { message: { type: 'pipreader:cancel', id }, origin: host }, 'that question, sent only to the Ghost Chat page');
+
+    const second = new AbortController();
+    const answered = askThroughGhostChat(host, 'Who signs?', [{ page: 2, text: 'The dean signs.' }], second.signal);
+    const next = posted[2].message.id;
+    for (const listener of [...listeners]) listener({ origin: host, source: parent, data: { type: 'pipreader:answer', id: next, ok: true, answer: 'The dean (page 2).' } });
+    assert.equal(await answered, 'The dean (page 2).');
+    second.abort();
+    assert.equal(posted.length, 3, 'nothing to stop once answered');
+  } finally {
+    delete globalThis.window;
+  }
+});
