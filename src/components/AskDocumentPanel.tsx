@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
+import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage } from '../lib/ghostchat';
 
 type Chunk = { page: number; text: string };
 type HistoryEntry = { prompt: string; answer: string; sources: Chunk[] };
@@ -28,6 +29,9 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   const [progress, setProgress] = useState('');
   const [sources, setSources] = useState<Chunk[]>([]);
   const [consent, setConsent] = useState(false);
+  // Inside Ghost Chat (ghostchat.tech/reader): AI goes through the Ghost Chat account and balance (lib/ghostchat.ts).
+  const [host] = useState(() => ghostChatHost());
+  const [help, setHelp] = useState<'sign-in' | 'add-funds' | null>(null);
   const historyKey = `pipreader.history.${document.instanceId || document.id}`;
   const [history, setHistory] = useState<HistoryEntry[]>(() => sessionGet<HistoryEntry[]>(historyKey, []));
   useEffect(() => { sessionSet(historyKey, history); }, [historyKey, history]);
@@ -40,12 +44,13 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   async function ask(mode: 'question' | 'summary' | 'explain' | 'action') {
     const abort = new AbortController();
     controller.current = abort;
-    setError(''); setAnswer(''); setSources([]); setProgress('Preparing excerpts…');
+    setError(''); setHelp(null); setAnswer(''); setSources([]); setProgress('Preparing excerpts…');
     async function request(prompt: string, excerpts: Chunk[]) {
+      if (host) return askThroughGhostChat(host, prompt, excerpts, abort.signal);
       const response = await fetch('/api/ask-document', { method: 'POST', signal: abort.signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: prompt, chunks: excerpts }) });
       const type = response.headers.get('content-type') || '';
-      if (!type.includes('application/json')) throw new Error('The AI server is unavailable. Start the configured server; your document is still local.');
+      if (!type.includes('application/json')) throw new Error('AI works inside Ghost Chat: open ghostchat.tech/reader and sign in. Reading here stays free, and your document stays on this device.');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'The AI request failed. Try again later.');
       if (typeof data.answer !== 'string') throw new Error('The AI service returned no answer.');
@@ -79,7 +84,10 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
         setHistory((previous) => [{ prompt: mode === 'question' ? question : mode === 'action' ? action.replace('{language}', language) : mode === 'summary' ? 'Summarize' : 'Explain selected text', answer: result, sources: used }, ...previous]);
       }
     } catch (reason) {
-      setError(abort.signal.aborted ? 'Request cancelled. No answer was saved. A provider request already sent may still be billed.' : reason instanceof Error ? reason.message : 'The request failed.');
+      if (!abort.signal.aborted && reason instanceof GhostChatError) {
+        const told = ghostChatMessage(reason.code);
+        setError(told.text); setHelp(told.action ?? null);
+      } else setError(abort.signal.aborted ? 'Request cancelled. No answer was saved. A provider request already sent may still be billed.' : reason instanceof Error ? reason.message : 'The request failed.');
     } finally { if (controller.current === abort) { controller.current = null; setProgress(''); } }
   }
   const busy = Boolean(progress);
@@ -87,8 +95,10 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     <button className="icon-button modal-close" onClick={onClose} aria-label="Close document AI" autoFocus><X size={20} /></button>
     <h2 id="ask-title">Ask this document</h2>
     <p>{document.name}</p>
-    <p>Optional AI sends excerpts to the server and its configured OpenRouter model. It may miss context or make mistakes. Check the source before relying on an answer.</p>
-    <details className="ai-guide"><summary>AI and app installation guide</summary><h3>1. Configure AI</h3><ol><li>Create an account at <strong>openrouter.ai</strong> and add credits.</li><li>Set <code>OPENROUTER_API_KEY</code> (and optionally <code>OPENROUTER_MODEL</code>, default <code>openai/gpt-4o-mini</code>) as environment variables on your server, or in a <code>.env</code> file for local development. Never commit the key.</li><li>Run <code>npm start</code> for production or <code>npm run dev</code> for development. Both serve the <code>/api/ask-document</code> route.</li><li>The API key stays on the server; it is never sent to the browser. Only document excerpts are sent, and only after you tick the consent box. Public deployment still needs HTTPS and access controls.</li></ol><h3>2. Install the app</h3><ol><li>Serve the app over HTTPS or open it at <code>localhost</code>; installation is unavailable on an ordinary HTTP address.</li><li>On desktop or Android, choose the install option in the browser address bar or the in-app install prompt.</li><li>On iPhone or iPad, open the Share menu and choose <strong>Add to Home Screen</strong>.</li><li>After installation, open the app from its icon. Documents remain local to this tab; installation does not back them up or enable cloud storage.</li></ol></details>
+    {host
+      ? <p>AI uses your Ghost Chat account: the excerpts it needs go to Ghost Chat’s AI, and each answer is paid from your Ghost Chat balance (usually a few cents). Reading stays free. AI may miss context or make mistakes. Check the source before relying on an answer.</p>
+      : <p>Optional AI sends excerpts to the server and its configured OpenRouter model, or open ghostchat.tech/reader to ask with a Ghost Chat account. It may miss context or make mistakes. Check the source before relying on an answer.</p>}
+    {!host && <details className="ai-guide"><summary>AI and app installation guide</summary><h3>1. Configure AI</h3><ol><li>Create an account at <strong>openrouter.ai</strong> and add credits.</li><li>Set <code>OPENROUTER_API_KEY</code> (and optionally <code>OPENROUTER_MODEL</code>, default <code>openai/gpt-4o-mini</code>) as environment variables on your server, or in a <code>.env</code> file for local development. Never commit the key.</li><li>Run <code>npm start</code> for production or <code>npm run dev</code> for development. Both serve the <code>/api/ask-document</code> route.</li><li>The API key stays on the server; it is never sent to the browser. Only document excerpts are sent, and only after you tick the consent box. Public deployment still needs HTTPS and access controls.</li></ol><h3>2. Install the app</h3><ol><li>Serve the app over HTTPS or open it at <code>localhost</code>; installation is unavailable on an ordinary HTTP address.</li><li>On desktop or Android, choose the install option in the browser address bar or the in-app install prompt.</li><li>On iPhone or iPad, open the Share menu and choose <strong>Add to Home Screen</strong>.</li><li>After installation, open the app from its icon. Documents remain local to this tab; installation does not back them up or enable cloud storage.</li></ol></details>}
     <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
     {!chunks.length && <p role="status">No readable text. A scanned PDF needs OCR before AI can use it.</p>}
     <form onSubmit={(event) => { event.preventDefault(); if (!busy && consent && question.trim() && chunks.length) void ask('question'); }}>
@@ -111,7 +121,8 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     {history.length > 0 && <section aria-label="Chat history for this document"><h3>Chat history for this document</h3>{history.map((entry, index) => <details key={index}><summary>{entry.prompt}</summary><p className="ai-answer">{entry.answer}</p>{entry.sources.filter((source, i, all) => all.findIndex((item) => item.page === source.page) === i).map((source) => <button key={source.page} className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open page {source.page}</button>)}</details>)}<p>History is kept in this tab's session storage; it clears when the tab closes.</p></section>}
     {busy && <div role="status"><p>{progress}</p><button className="button quiet" onClick={() => controller.current?.abort()}>Cancel request</button></div>}
     {error && <p role="alert">{error}</p>}
+    {host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}
     {answer && <section aria-label="AI answer"><h3>Answer</h3><p className="ai-answer">{answer}</p><div className="citation-links" aria-label="Pages used for this answer">{Array.from(new Set(sources.map((source) => source.page))).map((pageNumber) => <button key={pageNumber} className="citation-chip" onClick={() => { onPage(pageNumber); onClose(); }}>Page {pageNumber} · Tap to view</button>)}</div><h3>Excerpts supplied — verify against the document</h3>{sources.filter((source, index, all) => all.findIndex((item) => item.page === source.page) === index).map((source) => <details key={source.page}><summary>Page {source.page}</summary><p>{source.text.slice(0, 400)}</p><button className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open source</button></details>)}<p>You can edit and export this answer with Save notes after closing this panel.</p></section>}
-    <p>No answer is simulated. AI requires server configuration. Questions use up to six relevant excerpts, not necessarily the whole document.</p>
+    <p>{host ? 'Answers come from Ghost Chat’s AI and name their pages.' : 'No answer is simulated. AI requires server configuration or Ghost Chat.'} Questions use up to six relevant excerpts, not necessarily the whole document.</p>
   </section></div>;
 }

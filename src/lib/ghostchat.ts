@@ -1,0 +1,61 @@
+// PipReader inside Ghost Chat (ghostchat.tech/reader). Reading is free with no account; Ask AI needs a Ghost Chat
+// account and is paid from its balance. Ghost Chat shows PipReader in a frame; PipReader never sees the Ghost Chat
+// sign-in. It sends each question to the Ghost Chat page by message, and the page answers with the answer or a plain
+// error code. Opened on its own (GitHub Pages), PipReader has no Ghost Chat and AI points people there.
+type Chunk = { page: number; text: string };
+
+// The Ghost Chat page that holds this frame (its own site and local tests), or null when PipReader runs on its own.
+const HOSTS = [/^https:\/\/(www\.)?ghostchat\.tech$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+export function ghostChatHost(): string | null {
+  if (typeof window === 'undefined' || window.parent === window) return null;
+  const list = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins;
+  let origin = list && list.length ? list[0] : '';
+  if (!origin && document.referrer) {
+    try { origin = new URL(document.referrer).origin; } catch { origin = ''; }
+  }
+  return HOSTS.some((host) => host.test(origin)) ? origin : null;
+}
+
+export class GhostChatError extends Error {
+  constructor(readonly code: string) { super(code); }
+}
+
+// One question through Ghost Chat. Only Ghost Chat's own answer to this question's id counts; Cancel stops waiting.
+export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal): Promise<string> {
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return new Promise((resolve, reject) => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== host || event.source !== window.parent) return;
+      const data = event.data as { type?: string; id?: string; ok?: boolean; answer?: unknown; error?: string } | null;
+      if (data?.type !== 'pipreader:answer' || data.id !== id) return;
+      done(() => (data.ok && typeof data.answer === 'string' ? resolve(data.answer) : reject(new GhostChatError(data.error || 'failed'))));
+    };
+    const onAbort = () => done(() => reject(new DOMException('Aborted', 'AbortError')));
+    const timer = setTimeout(() => done(() => reject(new GhostChatError('timeout'))), 120_000);
+    function done(finish: () => void) {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      signal.removeEventListener('abort', onAbort);
+      finish();
+    }
+    window.addEventListener('message', onMessage);
+    signal.addEventListener('abort', onAbort, { once: true });
+    window.parent.postMessage({ type: 'pipreader:ask', id, question: question.slice(0, 4000), chunks }, host);
+  });
+}
+
+// Ask the Ghost Chat page to open its sign-in, or its Wallet.
+export function askGhostChat(host: string, kind: 'sign-in' | 'add-funds'): void {
+  window.parent.postMessage({ type: `pipreader:${kind}` }, host);
+}
+
+// What to tell the person for each of Ghost Chat's error codes, and which button helps.
+export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds' } {
+  if (code === 'sign_in') return { text: 'Sign in to Ghost Chat to use AI. Reading stays free.', action: 'sign-in' };
+  if (code === 'deposit_required' || code === 'insufficient_balance' || code === 'balance_low') return { text: 'Add funds to your Ghost Chat balance to ask. An answer usually costs a few cents.', action: 'add-funds' };
+  if (code.startsWith('spend_limit')) return { text: 'Your Ghost Chat spend limit was reached. You can change it in Ghost Chat’s Wallet.', action: 'add-funds' };
+  if (code === 'rate_limited') return { text: 'Too many questions at once. Try again in a minute.' };
+  if (code === 'bad_request') return { text: 'That question or passage is too long. Ask something shorter.' };
+  if (code === 'timeout') return { text: 'Ghost Chat took too long to answer. Try again.' };
+  return { text: 'The AI request failed. Try again.' };
+}
