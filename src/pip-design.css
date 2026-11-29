@@ -65,3 +65,43 @@
 .get-started:hover{background:#d44f43;transform:translateY(-1px)}
 .get-started:active{transform:scale(.98)}
 .intro-inner small{font-size:14px;color:var(--muted)}
+
+/* Reader bar (photo 2) */
+.reader-area .document-toolbar{background:#2D3130;color:#fff;border-color:#2D3130;flex-wrap:wrap;gap:10px}
+.reader-area .document-title strong{color:#fff}
+.reader-area .document-title span{color:#D8D4CC}
+.reader-area .document-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.reader-area .document-actions .button.quiet{background:#3A3F3E;color:#fff;border-color:#4A504E}
+.reader-area .document-actions .button.quiet:hover{background:#474D4B}
+.page-badge{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:8px;background:var(--aqua);color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.button.ask-pip{background:var(--aqua);color:#fff;font-weight:700}
+.button.ask-pip:hover{background:#0b7469}
+.page-jump input,.page-jump span{font-variant-numeric:tabular-nums}
+
+/* Library cards (photo 3) */
+.library-divider{display:flex;align-items:center;gap:10px;margin:4px 0 8px}
+.library-divider i{flex:1;height:1px;background:var(--border)}
+.library-divider .pip{width:44px;height:44px}
+.library-heading>span:first-child{display:flex;flex-direction:column;gap:2px}
+.library-heading small{font-size:12px;letter-spacing:1.2px;color:var(--muted);font-weight:700}
+.library-heading strong{font:800 20px/1.2 'Manrope',sans-serif;color:var(--ink)}
+.file-list>li{border-radius:14px;background:var(--surface);box-shadow:0 4px 14px #2d313014;transition:transform .14s ease-out,box-shadow .22s ease-out}
+.file-list>li:hover{transform:translateY(-1px);box-shadow:0 8px 20px #2d31301f}
+.file-badge{flex:0 0 auto;display:grid;place-items:center;width:34px;height:40px;border-radius:4px 10px 4px 4px;background:#7A7873;color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px}
+.file-open small{font-variant-numeric:tabular-nums}
+
+/* Motion: entrances and feedback, removed under reduced motion */
+@keyframes pip-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pip-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.reader-area .welcome>*{animation:pip-rise .42s ease-out both}
+.reader-area .welcome>*:nth-child(2){animation-delay:.06s}
+.reader-area .welcome>*:nth-child(3){animation-delay:.12s}
+.reader-area .welcome>*:nth-child(4){animation-delay:.18s}
+.reader-area .welcome>*:nth-child(5){animation-delay:.24s}
+.reader-area .welcome>*:nth-child(6){animation-delay:.3s}
+.home-cat .pip,.intro-art .pip{animation:pip-bob 3.2s ease-in-out infinite}
+.file-list>li{animation:pip-rise .3s ease-out both}
+.document-toolbar{animation:pip-rise .22s ease-out both}
+@media(prefers-reduced-motion:reduce){.reader-area .welcome>*,.home-cat .pip,.intro-art .pip,.file-list>li,.document-toolbar,.intro-inner,.upload-card,.get-started{animation:none!important;transition:none!important}}
+
+@media(max-width:680px){.reader-area .welcome{padding-top:16px;gap:14px}.home-cat,.home-cat .mascot,.home-cat .pip{width:150px}.upload-card{min-height:150px}.corner{width:40px;height:40px}.corner-tl{left:-12px;top:-12px}.corner-br{right:-12px;bottom:-12px}.intro-art,.intro-art .pip{width:190px}.intro-inner{padding:28px 20px}}
