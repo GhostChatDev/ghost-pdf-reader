@@ -4,6 +4,16 @@ import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/
 import { DrawingLayer } from './DrawingTools';
 import { textLayerStyle } from '../lib/pdf-layout';
 import type { DrawingTool, Stroke } from './DrawingTools';
+import { AnnotationLayer } from './AnnotationLayer';
+import { rectsFromRange } from '../lib/annotations';
+import type { Annotation, Rect } from '../lib/annotations';
+
+export type AnnProps = {
+  items: Annotation[]; noteMode: boolean; openId: string;
+  onOpen: (id: string) => void; onAddNote: (page: number, x: number, y: number) => void;
+  onChangeNote: (id: string, note: string) => void; onRemove: (id: string) => void;
+  onSelection: (info: { page: number; rects: Rect[]; text: string } | null) => void;
+};
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
 export type ViewMode = 'single' | 'continuous' | 'two-page';
@@ -12,7 +22,7 @@ type PageProps = {
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
   tool: DrawingTool; color: string; size: number; opacity: number;
   strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void;
-  overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
+  overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number; ann?: AnnProps;
 };
 type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
   fitToken: number; onFitZoom: (zoom: number) => void;
@@ -21,7 +31,8 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
 };
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, overlay, onFitZoom, fitToken }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, overlay, onFitZoom, fitToken, ann }: PageProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<TextItem[]>([]);
@@ -68,7 +79,15 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
 
   function selectedText() {
     const value = window.getSelection()?.toString().trim() || '';
-    if (value) onSelect(value);
+    if (value) {
+      onSelect(value);
+      const selection = window.getSelection();
+      if (ann && stageRef.current && selection && selection.rangeCount) {
+        const box = stageRef.current.getBoundingClientRect();
+        const rects = rectsFromRange(selection.getRangeAt(0), box);
+        if (rects.length) ann.onSelection({ page, rects, text: value.slice(0, 300) });
+      }
+    }
   }
   function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
   async function share() {
@@ -91,12 +110,13 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <button className="button quiet" disabled={!selected} onClick={copy}>Copy selection</button>
         <button className="button quiet" disabled={!selected} onClick={() => void share()}>Share selection</button>
       </div>
-      <div className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
+      <div ref={stageRef} data-pdf-page={page} className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
         <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
         <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} />
+        {ann && <AnnotationLayer page={page} items={ann.items} noteMode={ann.noteMode} openId={ann.openId} onOpen={ann.onOpen} onAddNote={(x, y) => ann.onAddNote(page, x, y)} onChangeNote={ann.onChangeNote} onRemove={ann.onRemove} />}
         {overlay}
       </div>
     </div>
