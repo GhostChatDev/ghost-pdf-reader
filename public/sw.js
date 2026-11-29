@@ -1,5 +1,5 @@
 const CACHE = 'ghost-reader-v3';
-// Relative to the worker's own folder, so this works at the root and under /ghost-pdf-reader/.
+// Relative to this worker's location, so the cache list works at / and under /ghost-pdf-reader/.
 const CORE = ['./', './manifest.webmanifest', './ghost.svg', './icon.jpg'];
 
 self.addEventListener('install', (event) => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fetch(request).then((response) => saveCopy(event, request, response)).catch(async () => {
     const cached = await caches.match(request);
     if (cached) return cached;
-    if (request.mode === 'navigate') return (await caches.match('./')) || Response.error();
+    if (request.mode === 'navigate') return (await caches.match(new URL('./', self.location.href).href)) || Response.error();
     return Response.error();
   }));
 });

@@ -10,7 +10,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+    // Relative to the page, so it registers correctly under a GitHub Pages subpath.
+    navigator.serviceWorker.register('./sw.js').catch(() => {
       // The reader still works normally if installation is unavailable.
     });
   });
