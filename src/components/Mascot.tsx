@@ -24,7 +24,14 @@ export default function Mascot({ zoom = 1, excited = false, compact = false, rea
         <path className="mouth-tongue" d="M166 214 Q180 201 194 214 Q187 224 173 221Z" fill="#E65C4F" />
         <ellipse cx="106" cy="190" rx="18" ry="9" fill="#E65C4F" opacity=".35" /><ellipse cx="254" cy="190" rx="18" ry="9" fill="#E65C4F" opacity=".35" />
       </g>
-      {!compact && <g transform="rotate(-8 244 251)"><rect x="210" y="220" width="68" height="74" rx="5" fill="#FFFFFF" stroke="#2D3130" strokeWidth="5" /><path d="M224 240h38 M224 252h38 M224 264h25" stroke="#E65C4F" strokeWidth="4" strokeLinecap="round" /></g>}
+      {!compact && reading && <g className="mascot-book">
+        <path className="mascot-flashlight" d="M96 238 L140 222 L150 236 L106 252Z" fill="#E65C4F" stroke="#2D3130" strokeWidth="5" strokeLinejoin="round" />
+        <path className="mascot-beam" d="M150 229 L214 200 L222 262 Z" fill="#E65C4F" opacity=".22" />
+        <path d="M214 214 Q246 202 276 216 L276 290 Q246 276 214 288Z" fill="#E7E1D4" stroke="#2D3130" strokeWidth="5" strokeLinejoin="round" />
+        <path d="M245 208 L245 282" stroke="#2D3130" strokeWidth="4" />
+        <path d="M224 232h14 M224 246h14 M252 230h16 M252 244h16" stroke="#6B6862" strokeWidth="3" strokeLinecap="round" />
+      </g>}
+      {!compact && !reading && <g transform="rotate(-8 244 251)"><rect x="210" y="220" width="68" height="74" rx="5" fill="#FFFFFF" stroke="#2D3130" strokeWidth="5" /><path d="M224 240h38 M224 252h38 M224 264h25" stroke="#E65C4F" strokeWidth="4" strokeLinecap="round" /></g>}
     </svg>
     {!compact && <span className="mascot-name">MEET PIP <i /> YOUR READING BUDDY</span>}
   </div>;
