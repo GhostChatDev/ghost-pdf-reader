@@ -51,7 +51,7 @@
 .reader-area .journey-item strong{overflow-wrap:anywhere}
 
 /* Welcome screen (photo 4) */
-.intro-screen{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:auto;padding:24px 16px;background:#F3F0E8 linear-gradient(#e2ddd2 1px,transparent 1px) 0 0/28px 28px}
+.intro-screen{min-height:100dvh;display:grid;place-items:center;overflow:auto;padding:24px 16px;background:#F3F0E8 linear-gradient(#e2ddd2 1px,transparent 1px) 0 0/28px 28px}
 .intro-inner{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(460px,100%);padding:36px 28px;border-radius:22px;background:var(--surface);box-shadow:0 20px 60px #2d313018;text-align:center;animation:pip-rise .42s ease-out both}
 .intro-mark{margin:0;font:800 30px/1 'Manrope',sans-serif;color:var(--ink);letter-spacing:.5px}
 .intro-mark span{font-weight:500}
