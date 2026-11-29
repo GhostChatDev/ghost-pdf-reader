@@ -51,11 +51,11 @@ export function InstallPrompt() {
       <div className="install-copy">
         <strong>Install PipReader</strong>
         {mode === 'ios' || (mode === 'idle' && isIOS) ? (
-          <p className="install-steps">
+          <div className="install-steps">
             <span><Share size={13} aria-hidden="true" /> Tap <b>Share</b> in Safari</span>
             <span><Plus size={13} aria-hidden="true" /> Choose <b>Add to Home Screen</b></span>
             <span>Tap <b>Add</b> — opens like a native app, offline-ready.</span>
-          </p>
+          </div>
         ) : (
           <p>Read, annotate, and open your library offline. Files stay on this device.</p>
         )}
