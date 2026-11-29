@@ -74,6 +74,10 @@
 .reader-area .document-actions .button.quiet{background:#3A3F3E;color:#fff;border-color:#4A504E}
 .reader-area .document-actions .button.quiet:hover{background:#474D4B}
 .page-badge{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:8px;background:var(--aqua);color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.page-nav{display:inline-flex;align-items:center;gap:2px}
+.reader-area .page-nav-btn{min-width:44px;min-height:44px;background:transparent;color:#D8D4CC;border:0}
+.reader-area .page-nav-btn:disabled{opacity:.35}
+.page-badge{transition:transform .14s ease-out}
 .button.ask-pip{background:var(--aqua);color:#fff;font-weight:700}
 .button.ask-pip:hover{background:#0b7469}
 .page-jump input,.page-jump span{font-variant-numeric:tabular-nums}

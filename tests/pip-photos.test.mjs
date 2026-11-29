@@ -60,3 +60,14 @@ test('entrance motions exist and are switched off for reduced motion', () => {
   }
   assert.match(reduced, /animation:none!important/);
 });
+
+test('photo 2: reader bar has ‹ P. X › page arrows beside Ask Pip, 44px targets', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/pip-design.css', import.meta.url), 'utf8');
+  assert.match(app, /aria-label="Previous page \(reader bar\)"/);
+  assert.match(app, /aria-label="Next page \(reader bar\)"/);
+  assert.ok(app.indexOf('page-nav') < app.indexOf('ask-pip'), 'page arrows come before Ask Pip');
+  assert.match(css, /\.page-nav-btn\{min-width:44px;min-height:44px/);
+  assert.match(css, /document-toolbar\{background:#2D3130/);
+});
