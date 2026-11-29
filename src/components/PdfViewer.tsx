@@ -5,14 +5,12 @@ import { DrawingLayer } from './DrawingTools';
 import { textLayerStyle } from '../lib/pdf-layout';
 import type { DrawingTool, Stroke } from './DrawingTools';
 import { AnnotationLayer } from './AnnotationLayer';
-import { rectsFromRange } from '../lib/annotations';
-import type { Annotation, Rect } from '../lib/annotations';
+import { rectsFromRange, type Annotation, type Rect } from '../lib/annotations';
 
 export type AnnProps = {
-  items: Annotation[]; noteMode: boolean; openId: string;
-  onOpen: (id: string) => void; onAddNote: (page: number, x: number, y: number) => void;
-  onChangeNote: (id: string, note: string) => void; onRemove: (id: string) => void;
-  onSelection: (info: { page: number; rects: Rect[]; text: string } | null) => void;
+  items: Annotation[]; noteMode: boolean; openId: string; onOpen: (id: string) => void;
+  onAddNote: (page: number, x: number, y: number) => void; onChangeNote: (id: string, note: string) => void;
+  onRemove: (id: string) => void; onSelection: (mark: { page: number; rects: Rect[]; text: string } | null) => void;
 };
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
@@ -58,10 +56,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
       setSize({ width: viewport.width, height: viewport.height });
       const text = await pdfPage.getTextContent() as TextContent;
       const next = text.items.filter((item): item is PdfTextItem => 'str' in item).map((item) => {
-        const tx = scale1.transform;
-        const x = tx[4]; const y = tx[5];
-        const h = Math.hypot(tx[2], tx[3]);
-        return { text: item.str, left: x, top: scale1.height - y, width: item.width, height: h, fontSize: h };
+        const v = scale1.transform;
+        const t = (item as unknown as { transform: number[] }).transform;
+        const x = v[0] * t[4] + v[2] * t[5] + v[4];
+        const y = v[1] * t[4] + v[3] * t[5] + v[5];
+        const h = Math.hypot(v[0] * t[2] + v[2] * t[3], v[1] * t[2] + v[3] * t[3]) || 12;
+        return { text: item.str, left: x, top: y, width: item.width, height: h, fontSize: h };
       });
       if (alive) { setItems(next); onText(next.map((item) => item.text).join(' ')); }
     }).catch((reason) => {
@@ -78,15 +78,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   }, [fitToken]);
 
   function selectedText() {
-    const value = window.getSelection()?.toString().trim() || '';
-    if (value) {
-      onSelect(value);
-      const selection = window.getSelection();
-      if (ann && stageRef.current && selection && selection.rangeCount) {
-        const box = stageRef.current.getBoundingClientRect();
-        const rects = rectsFromRange(selection.getRangeAt(0), box);
-        if (rects.length) ann.onSelection({ page, rects, text: value.slice(0, 300) });
-      }
+    const sel = window.getSelection();
+    const value = sel?.toString().trim() || '';
+    if (value) onSelect(value);
+    if (ann && value && sel && sel.rangeCount && stageRef.current && stageRef.current.contains(sel.anchorNode)) {
+      const rects = rectsFromRange(sel.getRangeAt(0), stageRef.current.getBoundingClientRect());
+      if (rects.length) ann.onSelection({ page, rects, text: value });
     }
   }
   function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
