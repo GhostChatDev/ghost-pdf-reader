@@ -1,7 +1,8 @@
 // Stable document key derived from content, not a random UUID.
 // The same file re-opened in the same session produces the same key, so
 // annotations and chat history can be matched to it.
-export function documentKey(bytes: ArrayBuffer | { file?: File | null }): string {
+export function documentKey(bytes: ArrayBuffer | { id?: string; file?: File | null }): string {
+  if (!(bytes instanceof ArrayBuffer) && typeof bytes.id === 'string' && bytes.id.trim()) return bytes.id;
   const source = bytes instanceof ArrayBuffer ? bytes : bytes.file;
   const view = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(0);
   let hash = 5381;

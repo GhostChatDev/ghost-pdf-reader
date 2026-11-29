@@ -91,9 +91,11 @@ export default function App() {
   }, [activeId]);
   const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
   const matches = matchingSnippets(active?.text ?? readableText, query);
-  const documentId = active ? documentKey(active) : '';
+  const documentId = active ? (active.id || documentKey(active)) : '';
+  const LegacyDocId = active ? documentKey({ file: active.file }) : '';
   const drawingKey = active ? `${documentId}:${page}` : '';
-  const strokes = drawings[drawingKey] ?? [];
+  const legacyKey = active && LegacyDocId && LegacyDocId !== documentId ? `${LegacyDocId}:${page}` : '';
+  const strokes = drawings[drawingKey] ?? (legacyKey ? drawings[legacyKey] : undefined) ?? [];
   const changePageText = useCallback((text: string) => setPageText(text), []);
   function updateStrokes(next: Stroke[]) { setDrawings((current) => ({ ...current, [drawingKey]: next })); setRedoStack([]); }
   function undoDrawing() { if (!strokes.length) return; const last = strokes[strokes.length - 1]; setRedoStack((current) => [...current, last]); setDrawings((current) => ({ ...current, [drawingKey]: strokes.slice(0, -1) })); }
