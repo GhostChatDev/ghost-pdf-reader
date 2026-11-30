@@ -1,5 +1,5 @@
 // What Pip's AI can do (the owner, 29 Nov 2026), and which tasks are light. Ghost Chat decides free or paid from the
-// task (lib/reader/ask.ts there): light tasks use the day's 10 free questions; heavy ones use the Ghost Chat balance, or
+// task (lib/reader/ask.ts there): light tasks use the day's free messages (20, shared with Ghost Chat since 30 Nov 2026); heavy ones use the Ghost Chat balance, or
 // give a short free preview without it. Boardy's direction: help someone reading in a language that isn't theirs.
 export type TaskId = 'ask' | 'explain' | 'simple' | 'my-language' | 'hard-words' | 'summary' | 'key-info' | 'flashcards' | 'quiz' | 'study-guide' | 'outline' | 'translate' | 'deadlines' | 'duties' | 'reply';
 export type AiTask = { id: TaskId; label: string; prompt: string; light: boolean; language?: boolean };
@@ -21,3 +21,17 @@ export const ACTIONS: AiTask[] = [
 
 export const LIGHT_TASKS: ReadonlySet<TaskId> = new Set<TaskId>(['ask', 'explain', ...ACTIONS.filter((a) => a.light).map((a) => a.id)]);
 export const taskFor = (id: string): AiTask | undefined => ACTIONS.find((a) => a.id === id);
+
+// The pages an answer cites ("(page 2)", "pages 1 and 2", "p. 3"), in the order it cites them, once each, if Pip read
+// them; an answer that names no page it read falls back to the pages it read. Ask Pip's chips open these pages.
+export function citedPages(answer: string, read: number[]): number[] {
+  const known = new Set(read);
+  const cited: number[] = [];
+  for (const m of answer.matchAll(/\b(?:pages?|p\.)\s*((?:\d+(?:\s*(?:,|and|&|-|–)\s*)?)+)/gi)) {
+    for (const n of m[1].match(/\d+/g) ?? []) {
+      const page = Number(n);
+      if (known.has(page) && !cited.includes(page)) cited.push(page);
+    }
+  }
+  return cited.length ? cited : Array.from(new Set(read));
+}

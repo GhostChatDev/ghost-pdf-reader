@@ -65,7 +65,7 @@ export function askGhostChat(host: string, kind: 'sign-in' | 'add-funds'): void 
 // What to tell the person for each of Ghost Chat's error codes, and which button helps.
 export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds' } {
   if (code === 'sign_in') return { text: 'Sign in to Ghost Chat to use AI. Reading stays free.', action: 'sign-in' };
-  if (code === 'free_limit') return { text: 'Today’s 10 free questions are used. Add credit to your Ghost Chat balance to keep asking, or come back tomorrow.', action: 'add-funds' };
+  if (code === 'free_limit') return { text: 'Today’s 20 free messages are used (they’re shared with Ghost Chat). Add credit to your Ghost Chat balance to keep asking, or come back tomorrow.', action: 'add-funds' };
   if (code === 'deposit_required' || code === 'insufficient_balance' || code === 'balance_low') return { text: 'Add funds to your Ghost Chat balance to ask. An answer usually costs a few cents.', action: 'add-funds' };
   if (code.startsWith('spend_limit')) return { text: 'Your Ghost Chat spend limit was reached. You can change it in Ghost Chat’s Wallet.', action: 'add-funds' };
   if (code === 'rate_limited') return { text: 'Too many questions at once. Try again in a minute.' };
