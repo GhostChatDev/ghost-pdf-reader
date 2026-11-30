@@ -29,3 +29,11 @@ test('the book you opened last comes first; never-opened ones keep their order a
   const docs = [{ id: 'a', openedAt: 100 }, { id: 'b' }, { id: 'c', openedAt: 300 }, { id: 'd' }];
   assert.deepEqual(recentFirst(docs).map((d) => d.id), ['c', 'a', 'b', 'd']);
 });
+
+// Review, 30 Nov 2026: a text file (TXT, MD, DOCX) is one "page", so it showed "Finished" with a full bar as soon as it
+// was imported. A text file has no page progress: no bar, and it's called a text document.
+test('a text file shows no page progress; a PDF does', async () => {
+  const { progressFor } = await import('../src/lib/progress.ts');
+  assert.equal(progressFor({ kind: 'text', lastPage: 1, pageCount: 1 }), null);
+  assert.deepEqual(progressFor({ kind: 'pdf', lastPage: 2, pageCount: 4 }), { percent: 50, label: '50% complete', pages: 'Page 2 of 4' });
+});
