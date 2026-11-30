@@ -240,7 +240,8 @@ export function handleDrawingPointerMove(
   const pType = normalizePointerType(ev.pointerType, ev.pressure);
   const now = ev.now ?? Date.now();
   if (pType === 'pen') {
-    state.stylusActiveUntil = now + 800;
+    // Only a pen touching the screen counts: a hovering one (no pressure, no button) never holds fingers off.
+    if (ev.pressure > 0 || ((ev.buttons ?? 0) & 1)) state.stylusActiveUntil = now + 800;
   } else if (pType === 'touch') {
     if (state.activeStylusPointers.size > 0 || now < state.stylusActiveUntil) return { prevented: false };
     const before = state.touchPoints.get(ev.pointerId);
