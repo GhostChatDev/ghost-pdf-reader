@@ -1,9 +1,12 @@
 package tech.ghostchat.pipreader
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
@@ -29,7 +32,8 @@ import java.io.File
 // PipReader: the website's reader, served from inside the app (assets/web) at a real https address of its own, so the
 // library (IndexedDB), settings and the PDF engine's worker work offline. What a web view doesn't do by itself is done
 // here and in PageBridge: links to other sites (Ghost Chat for Ask AI) open in the browser, the file button opens the
-// document picker, exports are saved in Downloads, and Print prints.
+// document picker, exports are saved in Downloads, and Print prints. Read aloud uses the phone's own voice (SpeechBridge,
+// ReadAloudService).
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var picking: ValueCallback<Array<Uri>>? = null
@@ -38,6 +42,11 @@ class MainActivity : ComponentActivity() {
         picking?.onReceiveValue(uris.toTypedArray())
         picking = null
     }
+
+    // Read aloud: reading goes on either way; the answer only decides whether its notification shows.
+    private var askedNotifications = false
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val speechEvents: (String) -> Unit = { script -> web.evaluateJavascript(if (BuildConfig.DEBUG) debugSpeech(script) else script, null) }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +71,9 @@ class MainActivity : ComponentActivity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(web, PageBridge.PAGE_SCRIPT, setOf(ORIGIN))
         }
+        // Read aloud (window.PipReaderSpeech): the phone's own voice, which keeps reading with the screen locked.
+        web.addJavascriptInterface(SpeechBridge(this), "PipReaderSpeech")
+        ReadAloudService.events = speechEvents
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -120,6 +132,35 @@ class MainActivity : ComponentActivity() {
 
         setContentView(root)
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(START)
+    }
+
+    // Back in front: the page hears where the reading is (its scripts may have been paused meanwhile).
+    override fun onResume() {
+        super.onResume()
+        ReadAloudService.catchUp().forEach(speechEvents)
+    }
+
+    override fun onDestroy() {
+        if (ReadAloudService.events === speechEvents) ReadAloudService.events = null
+        if (isFinishing) ReadAloudService.stop() // the page that asked for the reading is gone
+        super.onDestroy()
+    }
+
+    // Reading starts: on Android 13 and later, PipReader asks once whether it may show its notification.
+    fun readingStarts() {
+        if (Build.VERSION.SDK_INT >= 33 && !askedNotifications && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askedNotifications = true
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    fun showsOwnPage(): Boolean = web.url?.let { isOwn(Uri.parse(it)) } ?: false
+
+    // Development: each read-aloud event in the log ("PipReaderSpeech") and, a moment later, the bar's sentence
+    // ("PipReaderPage"). Never in a release build.
+    private fun debugSpeech(script: String): String {
+        Log.d("PipReaderSpeech", script)
+        return "$script;setTimeout(function(){var b=document.querySelector('.read-aloud-now');console.log('read aloud bar: '+(b?b.textContent:'none'))},300)"
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
