@@ -38,11 +38,19 @@ html[data-theme="dark"] .pdf-page{background:#fff;box-shadow:0 2px 20px #0008}
 .lofi-wrap{position:relative}
 .lofi-button{min-height:44px;display:inline-flex;align-items:center;gap:6px}
 .lofi-button.is-playing{background:var(--aqua);border-color:var(--aqua);color:#fff}
-.lofi-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:45;width:min(280px,calc(100vw - 24px));padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 14px 40px #0003;display:grid;gap:12px}
+.lofi-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:45;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 14px 40px #0003;display:grid;gap:12px}
 .lofi-panel h2{font:800 16px/1.2 'Manrope',sans-serif;margin:0}
 .lofi-panel p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
 .lofi-panel label{display:grid;gap:6px;font-size:14px;font-weight:600}
 .lofi-panel input[type=range]{width:100%;min-height:44px;accent-color:var(--aqua)}
-.lofi-panel select{min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 10px;font:inherit}
 .lofi-status{font-variant-numeric:tabular-nums}
+/* Mood picker: each mood a full-size row with its name and a one-line description */
+.lofi-moods{display:grid;gap:6px;min-width:0;margin:0;padding:0;border:0}
+.lofi-moods legend{padding:0;margin-bottom:6px;font-size:14px;font-weight:600}
+.lofi-panel .lofi-mood{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;font-weight:400;cursor:pointer}
+.lofi-mood input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--aqua)}
+.lofi-mood strong{display:block;font-size:14px;line-height:1.3}
+.lofi-mood small{display:block;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.lofi-mood.is-picked{border-color:var(--aqua);background:var(--aqua-light)}
+.lofi-mood.is-picked small{color:inherit}
 @media(max-width:680px){.lofi-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto}}
