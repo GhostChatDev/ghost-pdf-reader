@@ -185,9 +185,10 @@ test('3) Two-finger pinch with the pen on zooms and scrolls without adding a str
   handleDrawingPointerUp(engine, { pointerId: 22, pointerType: 'touch', pressure: 0.5, clientX: 180, clientY: 290, box: PHONE_BOX, now: 4240 }, cfg);
   assert.equal(strokes.length, 1, 'Palm/finger touch during stylus cooldown adds no stroke');
 
-  // Verify PdfViewer connects onPinchZoom to reader zoom
+  // Verify PdfViewer connects the pinch to the reader zoom (since 30 Nov 2026 the page's own Procreate-style pinch,
+  // usePinchZoom, live then sharp; tests/browser/pinch-zoom.mjs proves it in a real browser, drawing mode included)
   const pdfViewerSource = readFileSync(new URL('../src/components/PdfViewer.tsx', import.meta.url), 'utf8');
-  assert.match(pdfViewerSource, /onPinchZoom=/);
+  assert.match(pdfViewerSource, /usePinchZoom\(stageRef, canvasRef, \{[^}]*onZoom: \(z\) => onFitZoom\?\.\(z\)/);
 });
 
 
