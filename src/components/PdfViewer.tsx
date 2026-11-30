@@ -16,15 +16,16 @@ type PageProps = {
   tool: DrawingTool; color: string; size: number; opacity: number;
   strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
+  whole?: boolean; // one page on screen: the whole reading area is its canvas (two fingers anywhere zoom it)
 };
-type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
+type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
   fitToken: number; onFitZoom: (zoom: number) => void;
   viewMode?: ViewMode; showThumbnails?: boolean; onPageSelect?: (page: number) => void;
   overlay?: React.ReactNode;
 };
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -77,7 +78,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     fitNow();
   }, [fitToken, size_.width, size_.height]);
   // Pinch, trackpad pinch: Procreate-style zoom of the page and its drawing (usePinchZoom); a quick pinch in fits.
-  usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow });
+  usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow, whole });
 
   function selectedText() {
     const value = window.getSelection()?.toString().trim() || '';
@@ -204,7 +205,7 @@ export default function PdfViewer(props: Props) {
           ))}
         </nav>
       )}
-      <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} />
+      <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} whole />
     </div>
   );
 }
