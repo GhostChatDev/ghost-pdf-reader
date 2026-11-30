@@ -8,6 +8,7 @@ import {
   handleDrawingPointerMove,
   handleDrawingPointerUp,
   loadDrawings,
+  penMemory,
   savePageDrawings,
   strokeSegmentWidth,
 } from '../src/lib/storage.ts';
@@ -130,6 +131,7 @@ test('2) Drawing two strokes with stylus pressure 0.2 and 0.9 makes the second s
 });
 
 test('3) Two-finger pinch with the pen on zooms and scrolls without adding a stroke, and stylus rejects palm/finger touches', () => {
+  penMemory.seen = false; // a new visit: no pen has touched the page yet (test 2 used one), so a finger still draws
   let strokes = [];
   let zoomScale = 1;
   const panDeltas = [];
