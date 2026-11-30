@@ -12,7 +12,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await context.addInitScript(() => { try { localStorage.setItem('pipreader.introSeen', '1'); } catch { /* ignore */ } });
 const page = await context.newPage();
-const strokes = () => page.evaluate(() => document.querySelectorAll('svg.drawing-layer > g[data-tool]').length);
+const strokes = () => page.evaluate(() => document.querySelectorAll('svg.drawing-layer g[data-tool]').length); // one group per stroke, inside its layer's group
 async function draw(dx) {
   const box = await page.locator('svg.drawing-layer').first().boundingBox();
   await page.mouse.move(box.x + 60 + dx, box.y + 60);

@@ -3,6 +3,8 @@
 import { strokeSegmentWidth } from '../components/DrawingTools';
 import type { Stroke } from '../components/DrawingTools';
 import type { PDFPageProxy } from 'pdfjs-dist';
+import { layerStack, paintLayers, type Layers } from './layers';
+import { photoImages } from './layer-photos';
 
 export function drawStrokes(context: CanvasRenderingContext2D, strokes: Stroke[]): void {
   context.lineCap = 'round';
@@ -44,7 +46,9 @@ export function drawStrokes(context: CanvasRenderingContext2D, strokes: Stroke[]
   context.globalCompositeOperation = 'source-over';
 }
 
-export async function rasterizePage(pdfPage: PDFPageProxy, rotation: number, strokes: Stroke[]): Promise<HTMLCanvasElement> {
+// With the page's layers (lib/layers.ts): on top of the page, its Background, then each shown layer's fill, photo and
+// strokes at its opacity, in the same order as on screen. Without them, the strokes as given.
+export async function rasterizePage(pdfPage: PDFPageProxy, rotation: number, strokes: Stroke[], layers?: Layers): Promise<HTMLCanvasElement> {
   const viewport = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width * 2);
@@ -53,6 +57,27 @@ export async function rasterizePage(pdfPage: PDFPageProxy, rotation: number, str
   if (!context) throw new Error('Unable to create an image in this browser.');
   await pdfPage.render({ canvas, canvasContext: context, viewport, transform: [2, 0, 0, 2, 0, 0] }).promise;
   context.scale(2, 2);
-  drawStrokes(context, strokes);
+  if (!layers) { drawStrokes(context, strokes); return canvas; }
+  const stack = layerStack(strokes, layers);
+  const photos = await photoImages(stack.layers.flatMap((layer) => (layer.photo ? [layer.photo.id] : [])));
+  const spare: { canvas?: HTMLCanvasElement; ctx?: CanvasRenderingContext2D } = {}; // one canvas for every faded layer
+  const layerCanvas = () => {
+    if (!spare.canvas || !spare.ctx) {
+      spare.canvas = document.createElement('canvas');
+      spare.canvas.width = canvas.width;
+      spare.canvas.height = canvas.height;
+      const ctx = spare.canvas.getContext('2d');
+      if (!ctx) throw new Error('Unable to create an image in this browser.');
+      ctx.scale(2, 2);
+      spare.ctx = ctx;
+    }
+    return { canvas: spare.canvas, ctx: spare.ctx };
+  };
+  try {
+    paintLayers(context, stack, { width: viewport.width, height: viewport.height }, { photo: (id) => photos.get(id), drawStrokes, layerCanvas });
+  } finally {
+    photos.forEach((picture) => picture.close()); // let go of the decoded pictures and the spare canvas (4 GB phones)
+    if (spare.canvas) spare.canvas.width = 0;
+  }
   return canvas;
 }

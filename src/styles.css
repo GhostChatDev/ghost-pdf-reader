@@ -60,12 +60,31 @@
 @media(max-width:760px){.workspace{grid-template-columns:minmax(0,1fr)}}
 /* Drawing layers (DrawingTools.tsx LayersPanel): top layer first, the active one marked. */
 .drawing-layers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;width:100%;padding-top:6px;border-top:1px solid var(--border)}
-.drawing-layers ul{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;min-width:220px;flex:1}
-.drawing-layers li{display:flex;align-items:center;gap:2px;border-radius:8px;padding:1px 4px}
+.drawing-layers ul{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;min-width:220px;flex:1;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;container:layers/inline-size}
+/* One row per layer (Procreate-style), in columns so every row lines up: the eye, the name, the arrows and delete, with
+   the layer's opacity and fill on a second line; all on one line when the list is wide enough (a container query). */
+.drawing-layers li{display:grid;grid-template-columns:40px minmax(0,1fr) 40px 40px 40px;align-items:center;column-gap:2px;border-radius:8px;padding:1px 4px}
+.drawing-layers li>.icon-button{width:100%}
 .drawing-layers li.active{background:color-mix(in srgb,var(--accent,#0e8a7d) 14%,transparent)}
-.drawing-layers .layer-name{flex:1;min-height:32px;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0 6px}
+.drawing-layers .layer-name{display:flex;align-items:center;gap:8px;min-width:0;min-height:36px;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0 6px}
+.drawing-layers .layer-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drawing-layers li.active .layer-name{font-weight:700}
+.drawing-layers li.layer-background .layer-name{cursor:default;color:var(--muted);font-weight:600}
 .drawing-layers .add-layer{display:inline-flex;align-items:center;gap:4px}
+.drawing-layers .layer-extra{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:0 4px 4px 12px}
+.layer-opacity{display:flex;align-items:center;gap:8px;flex:1 1 150px;min-width:0;color:var(--muted);font-size:13px}
+.layer-opacity input{flex:1;min-width:0;min-height:36px;margin:0;accent-color:var(--aqua)}
+.layer-opacity output{min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.layer-colour{display:inline-flex;align-items:center;gap:6px;flex:0 0 112px} /* the same room in every row: the sliders line up */
+.layer-chip{min-height:32px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.layer-chip[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#fff}
+.layer-colour input[type=color]{width:32px;height:32px;padding:2px;border:1px solid var(--border);border-radius:8px;background:transparent;cursor:pointer}
+.layer-thumb{width:28px;height:28px;flex:none;border-radius:6px;object-fit:cover;border:1px solid var(--border);background:#fff}
+.layer-actions{display:flex;flex-direction:column;gap:6px}
+.layer-note{flex-basis:100%;margin:0;padding:8px 10px;border-radius:8px;background:#fff3f0;color:#7c3029;font-size:13px}
+html[data-theme="dark"] .layer-note{background:#3A2422;color:#F6C9C2}
+@container layers (min-width:640px){.drawing-layers li{grid-template-columns:44px minmax(110px,1fr) minmax(330px,340px) 44px 44px 44px}.drawing-layers .layer-extra{grid-column:3;grid-row:1;flex-wrap:nowrap;padding:0 8px}}
+@media(max-width:680px){.layer-actions{flex-direction:row;width:100%}.layer-actions .button{flex:1}}
 /* Pip never covers the heading: on a short window the hero's column squashed Pip's box to 0 px and he spilled over the
    text (the owner's screenshot, 29 Nov 2026). Nothing in the hero shrinks; the page scrolls instead. */
 .reader-area .welcome>*{flex-shrink:0}
