@@ -22,6 +22,12 @@ function pdf(pages) {
   return Buffer.from(out, 'latin1');
 }
 
+// Home is in the library (the ☰ at the top left, like Claude's chat list) since 30 Nov 2026; the ✕ is gone.
+async function goHome(page) {
+  const library = page.locator('aside.library');
+  if (!(await library.isVisible())) await page.locator('.reader-bar, .topbar').getByRole('button', { name: 'Library' }).filter({ visible: true }).first().click();
+  await library.getByRole('button', { name: 'Home' }).click();
+}
 const browser = await chromium.launch();
 const failures = [];
 try {
@@ -49,19 +55,19 @@ try {
       if (!/Last read:\s*just now/.test((await hero.textContent()) ?? '')) failures.push(`${name} ${when}: the card should say when it was last read`);
       if (!(await page.locator('.journey-list').getByText('(25% complete)').count())) failures.push(`${name} ${when}: Atlas.pdf should be listed at 25% complete`);
     };
-    await page.getByRole('button', { name: 'Back to the library' }).click();
+    await goHome(page);
     await check('after reading');
     await page.waitForTimeout(800); // the library keeps it on the device
     await page.reload();
     await page.waitForTimeout(1500);
-    if (await page.locator('.reader-name').count()) await page.getByRole('button', { name: 'Back to the library' }).click();
+    if (await page.locator('.reader-name').count()) await goHome(page);
     await check('after a reload');
     await page.getByRole('button', { name: 'Continue Reading' }).click();
     await page.locator('.reader-name').filter({ hasText: 'Botany.pdf' }).waitFor();
     await page.waitForTimeout(500);
     const badge = (await page.locator('.page-badge').first().textContent())?.trim();
     if (badge !== 'P. 2') failures.push(`${name}: Continue Reading should open Botany.pdf at page 2 (${badge})`);
-    if (process.env.SHOT) { await page.getByRole('button', { name: 'Back to the library' }).click(); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOT}-${name}.png`, fullPage: true }); }
+    if (process.env.SHOT) { await goHome(page); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOT}-${name}.png`, fullPage: true }); }
     await context.close();
   }
 } finally {

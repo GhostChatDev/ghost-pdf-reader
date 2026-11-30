@@ -1,7 +1,7 @@
 // Real-browser check (Chromium via Playwright): the reader looks like the owner's mockups (30 Nov 2026). On a phone the
 // page starts right under one charcoal bar ("PIPReader | name", the page pill, Ask Pip), the tools sit in a dock at the
 // bottom (Pages, Search, Draw, Listen), drawing tools show only while drawing, and Bookmark / Save notes / Print / Full
-// screen are under More. On a desktop it's one charcoal row and one slim row of page tools. ✕ goes back to the library
+// screen are under More. On a desktop it's one charcoal row and one slim row of page tools. Home (in the ☰ library) goes back
 // and keeps the document. Run: npm run build && npx vite preview --port 4173 & node tests/browser/reader-chrome.mjs
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -20,6 +20,12 @@ function onePagePdf() {
 }
 
 const visible = (page, name) => page.getByRole('button', { name, exact: true }).isVisible();
+// Home is in the library (the ☰ at the top left, like Claude's chat list) since 30 Nov 2026; the ✕ is gone.
+async function goHome(page) {
+  const library = page.locator('aside.library');
+  if (!(await library.isVisible())) await page.locator('.reader-bar, .topbar').getByRole('button', { name: 'Library' }).filter({ visible: true }).first().click();
+  await library.getByRole('button', { name: 'Home' }).click();
+}
 const browser = await chromium.launch();
 const failures = [];
 try {
@@ -54,13 +60,13 @@ try {
     }
     if (!(await visible(page, 'Pen'))) failures.push(`${name}: Draw doesn't show the drawing tools`);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` });
-    await page.getByRole('button', { name: 'Back to the library' }).click();
+    await goHome(page);
     await page.getByRole('heading', { name: 'Ask your PDF anything.' }).waitFor();
-    if (!(await page.locator('.library').getByText('Foundations.pdf').count())) failures.push(`${name}: ✕ lost the document`);
+    if (!(await page.locator('.library').getByText('Foundations.pdf').count())) failures.push(`${name}: going home lost the document`);
     await context.close();
   }
 } finally {
   await browser.close();
 }
 assert.deepEqual(failures, [], failures.join('\n'));
-console.log('reader: the page right under one bar, tools in a dock on phones, Draw and More fold away, ✕ keeps the document');
+console.log('reader: the page right under one bar, tools in a dock on phones, Draw and More fold away, Home keeps the document');
