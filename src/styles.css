@@ -130,3 +130,10 @@ html[data-theme="dark"] .layer-note{background:#3A2422;color:#F6C9C2}
 /* A phone: eight tool buttons in one row (the brushes button made it 3 px wider than the screen), lined up with the
    save buttons 12 px in. */
 @media (max-width:760px){.drawing-toolbar{padding-left:12px;padding-right:12px}.drawing-tools{flex-wrap:wrap}.drawing-tools .icon-button{width:40px;min-width:40px}}
+
+/* Tuned for S Pen and Apple Pencil: a small badge under the home heading (opens "Made for drawing"), a line on the welcome. */
+.pen-badge{display:inline-flex;align-items:center;gap:6px;margin:10px auto 0;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--aqua);font:600 13px/1.2 inherit;cursor:pointer}
+.pen-badge:hover{border-color:var(--aqua)}
+.welcome-copy{text-align:center}
+.intro-pen{display:block;text-align:center;font-weight:600;color:var(--aqua)}
+.intro-pen svg{display:inline-block;vertical-align:-3px;margin-right:6px}
