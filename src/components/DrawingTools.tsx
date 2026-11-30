@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, MousePointer2, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { addLayer, defaultLayers, drawOnActive, moveLayer, renameLayer, setActive, shownInOrder, toggleLayer, type Layers } from '../lib/layers';
+import { scrollPageBy } from './usePinchZoom';
 
 import {
   createDrawingEngineState,
@@ -81,6 +82,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       pressure: event.pressure,
+      buttons: event.buttons,
       clientX: event.clientX,
       clientY: event.clientY,
       box,
@@ -97,11 +99,13 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       pressure: event.pressure,
+      buttons: event.buttons,
       clientX: event.clientX,
       clientY: event.clientY,
       box,
     }, getConfig());
     if (res.prevented) event.preventDefault();
+    if (res.scroll) scrollPageBy(event.currentTarget, -res.scroll.dx, -res.scroll.dy); // since a pen was used, a finger moves the page
     setTick((t) => t + 1);
   }
   function up(event: React.PointerEvent<SVGSVGElement>) {
@@ -110,6 +114,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       pressure: event.pressure,
+      buttons: event.buttons,
       clientX: event.clientX,
       clientY: event.clientY,
       box,
@@ -119,7 +124,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
   const { draft, erased } = engine.current;
   const visible = shownInOrder(strokes, layers ?? defaultLayers()).filter((stroke) => !erased.has(stroke.id)); // hidden layers aren't drawn
   const shown = draft ? [...visible, draft] : visible;
-  return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-label="Page drawing layer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+  return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-label="Page drawing layer" onContextMenu={(event) => { if (tool !== 'select') event.preventDefault(); }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     {shown.map((stroke) => stroke.tool === 'note' && stroke.points[0] ? <g key={stroke.id} transform={`translate(${stroke.points[0].x},${stroke.points[0].y})`}><rect width="140" height="54" rx="6" fill="#fff3b0" stroke={stroke.color} /><text x="8" y="22" fontSize="12" fill="#232726">{(stroke.noteText || '').slice(0, 22)}</text></g> : <g key={stroke.id} data-tool={stroke.tool} data-pointer-type={stroke.pointerType || 'mouse'} opacity={stroke.tool === 'highlighter' ? stroke.opacity * 0.42 : stroke.opacity} style={{ mixBlendMode: stroke.tool === 'highlighter' ? 'multiply' : 'normal' }}>{stroke.points.slice(1).map((p, index) => { const previous = stroke.points[index]; const middleX = (previous.x + p.x) / 2; const middleY = (previous.y + p.y) / 2; const segWidth = strokeSegmentWidth(stroke, previous, p); return <path key={index} d={`M ${previous.x} ${previous.y} Q ${previous.x} ${previous.y} ${middleX} ${middleY} T ${p.x} ${p.y}`} fill="none" stroke={stroke.color} strokeWidth={segWidth} strokeLinecap="round" strokeLinejoin="round" />; })}</g>)}
   </svg>;
 }

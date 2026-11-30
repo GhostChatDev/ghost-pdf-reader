@@ -38,6 +38,8 @@ targets:
         # The page's file button offers Take Photo (a picture of a page): iOS needs this line or it closes the app.
         NSCameraUsageDescription: Take a picture of a page to read it in PipReader. It stays on this device.
         LSSupportsOpeningDocumentsInPlace: true
+        # Read aloud keeps reading with the screen locked or PipReader in the background (Shared/SpeechBridge.swift).
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
