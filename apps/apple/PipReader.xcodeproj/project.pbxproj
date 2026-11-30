@@ -7,12 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		48C1B4DB1AD823B1C917B91E /* SpeechBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12680824EADD2DB682811911 /* SpeechBridge.swift */; };
 		7EF19294613D3AAEE85EE658 /* WebAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */; };
 		8894759B587F9A9BF5C00A90 /* Web in Resources */ = {isa = PBXBuildFile; fileRef = 2476BAC22B9B1E4B6CB84CBC /* Web */; };
 		88CD706FA7E6F373B24D69EE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC04513E0ADFBD355493B247 /* Assets.xcassets */; };
 		91758BA13BC6E639FDAA4A1A /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */; };
 		9D04F0A67F07DE16ABECB76B /* Web in Resources */ = {isa = PBXBuildFile; fileRef = 2476BAC22B9B1E4B6CB84CBC /* Web */; };
 		C3D71426162B853B0E883CDA /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */; };
+		CA7F25A251314482D61BAA95 /* SpeechBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12680824EADD2DB682811911 /* SpeechBridge.swift */; };
 		D214E6728C282A5275B59AC5 /* PipReaderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */; };
 		D43AE2EFC5411FA39B66AE9E /* PipReaderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */; };
 		EB016D2DBFC7240E6C3357B8 /* WebAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */; };
@@ -21,6 +23,7 @@
 
 /* Begin PBXFileReference section */
 		0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
+		12680824EADD2DB682811911 /* SpeechBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechBridge.swift; sourceTree = "<group>"; };
 		2476BAC22B9B1E4B6CB84CBC /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Web; sourceTree = SOURCE_ROOT; };
 		32E3B236B4F15B0C847BECA4 /* PipReader-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PipReader-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipReaderApp.swift; sourceTree = "<group>"; };
@@ -54,6 +57,7 @@
 				CC04513E0ADFBD355493B247 /* Assets.xcassets */,
 				451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */,
 				0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */,
+				12680824EADD2DB682811911 /* SpeechBridge.swift */,
 				81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */,
 			);
 			path = Shared;
@@ -163,6 +167,7 @@
 			files = (
 				D43AE2EFC5411FA39B66AE9E /* PipReaderApp.swift in Sources */,
 				91758BA13BC6E639FDAA4A1A /* ReaderView.swift in Sources */,
+				CA7F25A251314482D61BAA95 /* SpeechBridge.swift in Sources */,
 				7EF19294613D3AAEE85EE658 /* WebAssets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -173,6 +178,7 @@
 			files = (
 				D214E6728C282A5275B59AC5 /* PipReaderApp.swift in Sources */,
 				C3D71426162B853B0E883CDA /* ReaderView.swift in Sources */,
+				48C1B4DB1AD823B1C917B91E /* SpeechBridge.swift in Sources */,
 				EB016D2DBFC7240E6C3357B8 /* WebAssets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
