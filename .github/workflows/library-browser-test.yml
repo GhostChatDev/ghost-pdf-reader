@@ -24,3 +24,4 @@ jobs:
           node tests/browser/phone-width.mjs
           node tests/browser/fit-the-file.mjs
           node tests/browser/layers.mjs
+          node tests/browser/ui-fixes.mjs

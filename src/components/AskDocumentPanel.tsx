@@ -97,8 +97,24 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     <p>{document.name}</p>
     {host
       ? <p>AI uses your Ghost Chat account: the excerpts it needs go to Ghost Chat’s AI, and each answer is paid from your Ghost Chat balance (usually a few cents). Reading stays free. AI may miss context or make mistakes. Check the source before relying on an answer.</p>
-      : <p>Optional AI sends excerpts to the server and its configured OpenRouter model, or open ghostchat.tech/reader to ask with a Ghost Chat account. It may miss context or make mistakes. Check the source before relying on an answer.</p>}
-    {!host && <details className="ai-guide"><summary>AI and app installation guide</summary><h3>1. Configure AI</h3><ol><li>Create an account at <strong>openrouter.ai</strong> and add credits.</li><li>Set <code>OPENROUTER_API_KEY</code> (and optionally <code>OPENROUTER_MODEL</code>, default <code>openai/gpt-4o-mini</code>) as environment variables on your server, or in a <code>.env</code> file for local development. Never commit the key.</li><li>Run <code>npm start</code> for production or <code>npm run dev</code> for development. Both serve the <code>/api/ask-document</code> route.</li><li>The API key stays on the server; it is never sent to the browser. Only document excerpts are sent, and only after you tick the consent box. Public deployment still needs HTTPS and access controls.</li></ol><h3>2. Install the app</h3><ol><li>Serve the app over HTTPS or open it at <code>localhost</code>; installation is unavailable on an ordinary HTTP address.</li><li>On desktop or Android, choose the install option in the browser address bar or the in-app install prompt.</li><li>On iPhone or iPad, open the Share menu and choose <strong>Add to Home Screen</strong>.</li><li>After installation, open the app from its icon. Documents remain local to this tab; installation does not back them up or enable cloud storage.</li></ol></details>}
+      : <p>Ask AI works with a Ghost Chat account: open <strong>ghostchat.tech/reader</strong> and sign in. Reading here stays free, and your documents stay on this device. AI may miss context or make mistakes. Check the source before relying on an answer.</p>}
+    <section className="ai-help" aria-label="What Pip’s AI can do">
+      <h3>What Pip’s AI can do</h3>
+      <ul>
+        <li><strong>Ask a question</strong> about the document. Each answer names the pages it came from.</li>
+        <li><strong>Explain selected text</strong>: select a passage on the page and Pip explains it.</li>
+        <li><strong>Summarize</strong> the document, or <strong>find key information</strong> in it.</li>
+        <li><strong>Make study material</strong>: flashcards, a quiz, a study guide or an outline.</li>
+        <li><strong>Translate</strong> a passage into another language.</li>
+      </ul>
+      <h3>How to use it</h3>
+      <ol>
+        <li>{host ? 'You’re in Ghost Chat, so Ask AI is ready.' : 'Open ghostchat.tech/reader and sign in to Ghost Chat.'}</li>
+        <li>Tick the box below to let Pip send the parts of the document it needs.</li>
+        <li>Type a question and press <strong>Ask question</strong>, or pick an action under <strong>More document actions</strong>.</li>
+        <li>Tap a page number in the answer to jump to that page and check it.</li>
+      </ol>
+    </section>
     <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
     {!chunks.length && <p role="status">No readable text. A scanned PDF needs OCR before AI can use it.</p>}
     <form onSubmit={(event) => { event.preventDefault(); if (!busy && consent && question.trim() && chunks.length) void ask('question'); }}>
@@ -123,6 +139,6 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     {error && <p role="alert">{error}</p>}
     {host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}
     {answer && <section aria-label="AI answer"><h3>Answer</h3><p className="ai-answer">{answer}</p><div className="citation-links" aria-label="Pages used for this answer">{Array.from(new Set(sources.map((source) => source.page))).map((pageNumber) => <button key={pageNumber} className="citation-chip" onClick={() => { onPage(pageNumber); onClose(); }}>Page {pageNumber} · Tap to view</button>)}</div><h3>Excerpts supplied — verify against the document</h3>{sources.filter((source, index, all) => all.findIndex((item) => item.page === source.page) === index).map((source) => <details key={source.page}><summary>Page {source.page}</summary><p>{source.text.slice(0, 400)}</p><button className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open source</button></details>)}<p>You can edit and export this answer with Save notes after closing this panel.</p></section>}
-    <p>{host ? 'Answers come from Ghost Chat’s AI and name their pages.' : 'No answer is simulated. AI requires server configuration or Ghost Chat.'} Questions use up to six relevant excerpts, not necessarily the whole document.</p>
+    <p>{host ? 'Answers come from Ghost Chat’s AI and name their pages.' : 'Ask AI works inside Ghost Chat (ghostchat.tech/reader).'} Questions use up to six relevant excerpts, not necessarily the whole document.</p>
   </section></div>;
 }
