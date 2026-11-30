@@ -31,10 +31,18 @@ try {
   check(dock && lib && dock.x >= lib.x + lib.width - 1, `iPad: the dock sits beside the library, not over it (library ends at ${lib && Math.round(lib.x + lib.width)}, dock starts at ${dock && Math.round(dock.x)})`);
   const privacy = await page.getByRole('button', { name: /Privacy, plainly explained/ }).boundingBox();
   check(privacy && dock && (privacy.x + privacy.width <= dock.x || privacy.y + privacy.height <= dock.y), 'iPad: nothing covers the library\'s Privacy link');
+  // The owner, on this iPad screenshot: "put three lines here that you can hide it and the drawing or view space
+  // widens": the library's own ☰ at its top right, beside Home; the reader bar's ☰ only once it's folded.
+  const barMenu = page.locator('.reader-bar').getByRole('button', { name: 'Library' });
+  const hide = library.getByRole('button', { name: 'Hide library' });
+  const [h, home] = await Promise.all([hide.boundingBox(), library.getByRole('button', { name: 'Home', exact: true }).boundingBox()]);
+  check(h && home && lib.x + lib.width - (h.x + h.width) <= 24 && Math.abs(h.y + h.height / 2 - (home.y + home.height / 2)) <= 8, `iPad: the library's ☰ is at its top right, beside Home (${JSON.stringify({ h, home })})`);
+  check(!(await barMenu.isVisible()), 'iPad: one ☰ at a time: the reader bar\'s hides while the library shows its own');
   const before = (await page.locator('.pdf-layout').boundingBox())?.width ?? 0;
-  await page.locator('.reader-bar').getByRole('button', { name: 'Library' }).click();
+  await hide.click();
   await page.waitForTimeout(400);
-  check(!(await library.isVisible()), 'iPad: ☰ folds the library away (no second copy as a drawer)');
+  check(!(await library.isVisible()), 'iPad: the library\'s ☰ folds it away (no second copy as a drawer)');
+  check(await barMenu.isVisible(), 'iPad: once folded, the reader bar\'s ☰ brings it back');
   const after = (await page.locator('.pdf-layout').boundingBox())?.width ?? 0;
   check(after > before + 100, `iPad: the page gets the room (${Math.round(before)} → ${Math.round(after)})`);
   const wideDock = await page.locator('.reader-dock').boundingBox();

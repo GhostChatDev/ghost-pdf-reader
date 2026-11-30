@@ -408,7 +408,7 @@ export default function App() {
   }
 
   if (showIntro) return <div className={`app-shell theme-${theme} tone-${settings.pageTone}${fullScreen && active ? ' is-fullscreen' : ''}${active ? ' is-reading' : ''}`}><section className="intro-screen" aria-labelledby="intro-title"><div className="intro-inner"><p className="intro-mark">PIP<span>READER</span></p><div className="intro-art"><span className="intro-lines" aria-hidden="true" /><Mascot reading /></div><h1 id="intro-title">Welcome to PIPReader!</h1><p>Your helpful PDF sidekick. Just ask, and I'll find answers within your documents, with precise citations to the source page.</p><button className="get-started" onClick={finishIntro} autoFocus>Get Started</button><small>Let's begin your reading journey.</small></div></section><InstallPrompt /></div>;
-  return <div className={`app-shell theme-${theme} tone-${settings.pageTone}${fullScreen && active ? ' is-fullscreen' : ''}${active ? ' is-reading' : ''}`} onWheel={onReaderWheel} onDragOver={(event) => event.preventDefault()} onDrop={onFileDrop}>
+  return <div className={`app-shell theme-${theme} tone-${settings.pageTone}${fullScreen && active ? ' is-fullscreen' : ''}${active ? ' is-reading' : ''}${libraryHidden ? ' library-folded' : ''}`} onWheel={onReaderWheel} onDragOver={(event) => event.preventDefault()} onDrop={onFileDrop}>
     <input ref={inputRef} className="visually-hidden" type="file" accept={accept} multiple onChange={(event) => event.target.files && void importFiles(event.target.files)} />
     <header className="topbar">
       <button className="brand" onClick={() => { if (activeId) { setActiveId(''); resetReader(); } else setPanel('import'); }} aria-label="Pip Reader home"><Mascot compact /><span>PIP<span>READER</span></span></button>
@@ -426,7 +426,9 @@ export default function App() {
       {libraryOpen && <button className="scrim" aria-label="Close library" onClick={() => setLibraryOpen(false)} />}
       <aside className={`library ${libraryOpen ? 'is-open' : ''}`} aria-label="Document library">
         {/* Like Claude's chat list: Home first (back to the home screen: open, upload, continue reading). */}
-        <button className="library-home" onClick={() => { setActiveId(''); resetReader(); setLibraryOpen(false); }}><House size={18} />Home</button>
+        {/* Its own ☰ at the top right, like Claude's (the owner, 30 Nov 2026: "put three lines here that you can hide it and
+            the drawing or view space widens"): folds the library away (closes the drawer on a phone). */}
+        <div className="library-top"><button className="library-home" onClick={() => { setActiveId(''); resetReader(); setLibraryOpen(false); }}><House size={18} />Home</button><button className="icon-button library-hide" onClick={toggleLibrary} aria-label="Hide library" title="Hide library"><Menu size={22} /></button></div>
         <div className="library-divider" aria-hidden="true"><i /><Mascot compact /><i /></div>
         <div className="library-heading"><span><small>LIBRARY</small><strong>Recent Documents</strong></span><span className="count">{documents.length}</span></div>
         <div className="library-filters" style={{ display: 'flex', gap: 6, marginBottom: 8 }}>

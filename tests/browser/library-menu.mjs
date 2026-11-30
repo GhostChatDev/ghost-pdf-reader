@@ -35,8 +35,17 @@ try {
     if (await page.getByRole('button', { name: 'Back to the library' }).count()) failures.push(`${name}: the ✕ is still in the reader`);
     // One ☰ at the far top left: the reader's on a phone (the top bar hides while reading), the top bar's on a wide screen.
     const menu = page.locator(phone ? '.reader-bar' : '.topbar').getByRole('button', { name: 'Library' });
-    const box = await menu.boundingBox();
-    if (!box || box.x > 70 || box.y > 90) failures.push(`${name}: the ☰ should be at the top left (${JSON.stringify(box)})`);
+    const hide = page.locator('aside.library').getByRole('button', { name: 'Hide library' });
+    const topLeft = async (what) => { const box = await menu.boundingBox(); if (!box || box.x > 70 || box.y > 90) failures.push(`${name}: the ☰ should be at the top left ${what} (${JSON.stringify(box)})`); };
+    if (phone) await topLeft('');
+    else {
+      // Like Claude (the owner, 30 Nov 2026, on an iPad screenshot: "put three lines here that you can hide it and the
+      // drawing or view space widens"): while the library shows, its ☰ is in the library, at the top right beside Home;
+      // the bar's ☰ shows only once the library is folded away.
+      const [h, home, lib] = await Promise.all([hide.boundingBox(), page.locator('aside.library').getByRole('button', { name: 'Home', exact: true }).boundingBox(), page.locator('aside.library').boundingBox()]);
+      if (!h || !home || !lib || lib.x + lib.width - (h.x + h.width) > 24 || Math.abs(h.y + h.height / 2 - (home.y + home.height / 2)) > 8) failures.push(`${name}: the library's ☰ should be at its top right, beside Home (${JSON.stringify({ h, home, lib })})`);
+      if (await menu.isVisible()) failures.push(`${name}: one ☰ at a time: the bar's hides while the library shows its own`);
+    }
     if (!phone && (await page.locator('.reader-bar').getByRole('button', { name: 'Library' }).isVisible())) failures.push(`${name}: only one ☰ on a wide screen`);
     const library = page.locator('aside.library');
     if (phone) {
@@ -52,9 +61,10 @@ try {
     } else {
       if (!(await library.isVisible())) failures.push(`${name}: the library starts open on a wide screen`);
       const before = (await page.locator('.pdf-layout').boundingBox())?.width ?? 0;
-      await menu.click();
+      await hide.click();
       await page.waitForTimeout(300);
-      if (await library.isVisible()) failures.push(`${name}: ☰ should fold the library away`);
+      if (await library.isVisible()) failures.push(`${name}: the library's ☰ should fold it away`);
+      await topLeft('once the library is folded');
       const after = (await page.locator('.pdf-layout').boundingBox())?.width ?? 0;
       if (!(after > before + 100)) failures.push(`${name}: the reader should get the room (${before} → ${after})`);
       await page.reload();
