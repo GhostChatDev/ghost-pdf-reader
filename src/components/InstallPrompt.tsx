@@ -1,75 +1,86 @@
 import { useEffect, useState } from 'react';
-import { Download, X, Share, Plus } from 'lucide-react';
+import { Download, Share } from 'lucide-react';
+import { NOTICE_DELAY_MS, noticeKind, snooze, snoozed, storageOf, type NoticeKind } from '../lib/install-notice';
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
-/** Installable PWA prompt. Captures beforeinstallprompt (Chrome/Edge/Android);
- *  falls back to manual iOS instructions; offers an offline-ready note once installed. */
+// The browser offers its install prompt once per page load, often before React has drawn anything, and InstallPrompt is
+// on two screens (the welcome screen and the library). So the prompt is saved here, for the whole page, when this file
+// loads: going from the welcome screen to the library no longer loses it.
+let saved: InstallEvent | null = null;
+let closedThisVisit = false; // "Not now" when storage is blocked: hidden until the page closes
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((listener) => listener());
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    saved = event as InstallEvent;
+    changed();
+  });
+  window.addEventListener('appinstalled', () => {
+    saved = null;
+    changed();
+  });
+}
+
+/** "Install PipReader" at the bottom, for people in a normal browser tab (src/lib/install-notice.ts says who).
+ *  Chrome, Edge and Android: an Install button that opens the browser's own dialog. iPhone and iPad Safari: where to tap.
+ *  It appears after the page settles; "Not now" keeps it away for 14 days. */
 export function InstallPrompt() {
-  const [deferred, setDeferred] = useState<InstallEvent | null>(null);
-  const [mode, setMode] = useState<'idle' | 'install' | 'ios' | 'done'>('idle');
+  const [settled, setSettled] = useState(() => performance.now() >= NOTICE_DELAY_MS);
+  const [closed, setClosed] = useState(closedThisVisit);
+  const [kind, setKind] = useState<NoticeKind | null>(null);
 
   useEffect(() => {
-    if (window.matchMedia('(display-mode: standalone)').matches
-      || (navigator as unknown as { standalone?: boolean }).standalone) {
-      setMode('done');
-      return;
-    }
-    const onPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferred(event as InstallEvent);
-      setMode('install');
-    };
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    const onInstalled = () => { setDeferred(null); setMode('done'); };
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
+    if (settled) return;
+    const timer = window.setTimeout(() => setSettled(true), NOTICE_DELAY_MS - performance.now());
+    return () => window.clearTimeout(timer);
+  }, [settled]);
 
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  useEffect(() => {
+    if (!settled || closed || snoozed(storageOf(window), Date.now())) return;
+    const update = () => setKind(noticeKind(window, saved !== null));
+    update();
+    listeners.add(update);
+    return () => { listeners.delete(update); };
+  }, [settled, closed]);
 
-  if (mode === 'idle' && !isIOS) return null;
-  if (mode === 'done') return null;
+  if (!settled || closed || !kind) return null;
 
+  const notNow = () => {
+    closedThisVisit = true;
+    snooze(storageOf(window), Date.now());
+    setClosed(true);
+  };
   const install = async () => {
-    if (!deferred) return;
-    await deferred.prompt();
-    const choice = await deferred.userChoice;
-    setDeferred(null);
-    setMode(choice.outcome === 'accepted' ? 'done' : 'idle');
+    const event = saved;
+    saved = null; // the browser's prompt works once
+    changed();
+    if (!event) return;
+    await event.prompt().catch(() => {});
+    const choice = await event.userChoice.catch(() => null);
+    if (choice?.outcome !== 'accepted') snooze(storageOf(window), Date.now()); // a "Cancel" there is a "Not now" too
   };
 
   return (
-    <div className="install-prompt" role="complementary" aria-label="Install PipReader">
+    <section className="install-prompt" aria-label="Install PipReader" onKeyDown={(event) => { if (event.key === 'Escape') notNow(); }}>
       <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="install-icon" />
-      <div className="install-copy">
-        <strong>Install PipReader</strong>
-        {mode === 'ios' || (mode === 'idle' && isIOS) ? (
-          <div className="install-steps">
-            <span><Share size={13} aria-hidden="true" /> Tap <b>Share</b> in Safari</span>
-            <span><Plus size={13} aria-hidden="true" /> Choose <b>Add to Home Screen</b></span>
-            <span>Tap <b>Add</b> — opens like a native app, offline-ready.</span>
-          </div>
-        ) : (
-          <p>Read, annotate, and open your library offline. Files stay on this device.</p>
-        )}
-      </div>
-      {mode === 'install' && (
-        <div className="install-actions">
+      <p className="install-copy">
+        {kind === 'prompt'
+          ? <><strong>Install PipReader</strong> — opens full screen and works offline</>
+          : <>Install: tap <b>Share</b> <Share size={15} className="install-share" aria-hidden="true" />, then <b>Add to Home Screen</b></>}
+      </p>
+      <div className="install-actions">
+        <button type="button" className="button install-later" onClick={notNow}>Not now</button>
+        {kind === 'prompt' && (
           <button type="button" className="button install-btn" onClick={() => void install()}>
             <Download size={15} aria-hidden="true" /> Install
           </button>
-        </div>
-      )}
-      <button type="button" className="icon-button" aria-label="Dismiss install prompt" onClick={() => setMode('done')}>
-        <X size={16} aria-hidden="true" />
-      </button>
-    </div>
+        )}
+      </div>
+    </section>
   );
 }
