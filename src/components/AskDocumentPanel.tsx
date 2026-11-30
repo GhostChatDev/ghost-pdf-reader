@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
-import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage } from '../lib/ghostchat';
+import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage, type AnswerMeta } from '../lib/ghostchat';
+import { ACTIONS, taskFor, type TaskId } from '../lib/ai-tasks';
 
 type Chunk = { page: number; text: string };
 type HistoryEntry = { prompt: string; answer: string; sources: Chunk[] };
@@ -35,7 +36,9 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   const historyKey = `pipreader.history.${document.instanceId || document.id}`;
   const [history, setHistory] = useState<HistoryEntry[]>(() => sessionGet<HistoryEntry[]>(historyKey, []));
   useEffect(() => { sessionSet(historyKey, history); }, [historyKey, history]);
-  const [action, setAction] = useState('Find names, dates, definitions, decisions, and action items.');
+  const [action, setAction] = useState<TaskId>('simple');
+  // Free (and how many free questions are left today), a short free preview of a heavy task, or paid (lib/ghostchat.ts).
+  const [meta, setMeta] = useState<AnswerMeta | null>(null);
   const [language, setLanguage] = useState('Spanish');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -44,11 +47,12 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   async function ask(mode: 'question' | 'summary' | 'explain' | 'action') {
     const abort = new AbortController();
     controller.current = abort;
-    setError(''); setHelp(null); setAnswer(''); setSources([]); setProgress('Preparing excerpts…');
-    async function request(prompt: string, excerpts: Chunk[]) {
-      if (host) return askThroughGhostChat(host, prompt, excerpts, abort.signal);
+    setError(''); setHelp(null); setAnswer(''); setSources([]); setMeta(null); setProgress('Preparing excerpts…');
+    const chosen = taskFor(action);
+    async function request(prompt: string, excerpts: Chunk[], task: TaskId) {
+      if (host) return askThroughGhostChat(host, prompt, excerpts, abort.signal, task, setMeta);
       const response = await fetch('/api/ask-document', { method: 'POST', signal: abort.signal,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: prompt, chunks: excerpts }) });
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task, question: prompt, chunks: excerpts }) });
       const type = response.headers.get('content-type') || '';
       if (!type.includes('application/json')) throw new Error('AI works inside Ghost Chat: open ghostchat.tech/reader and sign in. Reading here stays free, and your document stays on this device.');
       const data = await response.json();
@@ -65,11 +69,11 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
         for (let start = 0; start < chunks.length; start += 6) {
           setProgress(`Summarizing excerpts ${start + 1}–${Math.min(start + 6, chunks.length)} of ${chunks.length}…`);
           const batch = chunks.slice(start, start + 6);
-          summaries.push({ page: batch[0].page, text: await request('Summarize these excerpts faithfully. Keep original page citations and note any missing context.', batch) });
+          summaries.push({ page: batch[0].page, text: await request('Summarize these excerpts faithfully. Keep original page citations and note any missing context.', batch, 'summary') });
         }
-        result = summaries.length === 1 ? summaries[0].text : await request('Combine these partial summaries into one concise summary. Preserve original page citations, not the excerpt numbering. Do not invent missing details.', summaries);
+        result = summaries.length === 1 ? summaries[0].text : await request('Combine these partial summaries into one concise summary. Preserve original page citations, not the excerpt numbering. Do not invent missing details.', summaries, 'summary');
       } else {
-        const prompt = mode === 'action' ? action.replace('{language}', language) : question;
+        const prompt = mode === 'action' && chosen ? chosen.prompt.replace('{language}', language) : question;
         const terms = prompt.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
         const selectedSource = selected && chunks.find((chunk) => chunk.text.includes(selected));
         used = (mode === 'explain' || (mode === 'action' && selectedSource)) && selectedSource
@@ -77,11 +81,11 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
           : chunks.map((chunk, index) => ({ chunk, index, score: terms.reduce((total, term) => total + (chunk.text.toLowerCase().includes(term) ? 1 : 0), 0) }))
             .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 6).map(({ chunk }) => chunk);
         if (mode === 'explain' && !selectedSource) throw new Error('The selection could not be matched to a source page. Select text from the document and try again.');
-        result = await request(mode === 'explain' ? 'Explain this selected passage in plain language, citing its source page.' : prompt, used);
+        result = await request(mode === 'explain' ? 'Explain this selected passage in plain language, citing its source page.' : prompt, used, mode === 'explain' ? 'explain' : mode === 'action' && chosen ? chosen.id : 'ask');
       }
       if (!abort.signal.aborted) {
         setAnswer(result); setSources(used); onAnswer(result);
-        setHistory((previous) => [{ prompt: mode === 'question' ? question : mode === 'action' ? action.replace('{language}', language) : mode === 'summary' ? 'Summarize' : 'Explain selected text', answer: result, sources: used }, ...previous]);
+        setHistory((previous) => [{ prompt: mode === 'question' ? question : mode === 'action' ? `${chosen?.label ?? 'Action'}${chosen?.language ? ` (${language})` : ''}` : mode === 'summary' ? 'Summarize' : 'Explain selected text', answer: result, sources: used }, ...previous]);
       }
     } catch (reason) {
       if (!abort.signal.aborted && reason instanceof GhostChatError) {
@@ -96,16 +100,17 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     <h2 id="ask-title">Ask this document</h2>
     <p>{document.name}</p>
     {host
-      ? <p>AI uses your Ghost Chat account: the excerpts it needs go to Ghost Chat’s AI, and each answer is paid from your Ghost Chat balance (usually a few cents). Reading stays free. AI may miss context or make mistakes. Check the source before relying on an answer.</p>
+      ? <p>AI uses your Ghost Chat account. You get <strong>10 free light questions a day</strong>: questions, explaining a passage simply or in your language, and hard words. Study material and whole-document tasks are paid from your Ghost Chat balance (what the AI costs plus 20%); without credit they give a short free preview. Reading stays free. AI may miss context or make mistakes. Check the source before relying on an answer.</p>
       : <p>Ask AI works with a Ghost Chat account: open <strong>ghostchat.tech/reader</strong> and sign in. Reading here stays free, and your documents stay on this device. AI may miss context or make mistakes. Check the source before relying on an answer.</p>}
     <section className="ai-help" aria-label="What Pip’s AI can do">
       <h3>What Pip’s AI can do</h3>
       <ul>
         <li><strong>Ask a question</strong> about the document. Each answer names the pages it came from.</li>
-        <li><strong>Explain selected text</strong>: select a passage on the page and Pip explains it.</li>
+        <li><strong>Explain selected text</strong>: select a passage on the page and Pip explains it, <strong>simply</strong> or <strong>in your language</strong>, and lists the <strong>hard words</strong>.</li>
         <li><strong>Summarize</strong> the document, or <strong>find key information</strong> in it.</li>
         <li><strong>Make study material</strong>: flashcards, a quiz, a study guide or an outline.</li>
         <li><strong>Translate</strong> a passage into another language.</li>
+        <li>Find <strong>dates and deadlines</strong> and <strong>who must do what</strong>, or <strong>draft a reply</strong> to a letter.</li>
       </ul>
       <h3>How to use it</h3>
       <ol>
@@ -123,21 +128,18 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
       <div className="ai-actions"><button className="button aqua" disabled={busy || !consent || !question.trim() || !chunks.length}>Ask question</button><button type="button" className="button quiet" disabled={busy || !consent || !chunks.length} onClick={() => void ask('summary')}>Summarize</button><button type="button" className="button quiet" disabled={busy || !consent || !selected || !chunks.length} onClick={() => void ask('explain')}>Explain selected text</button></div>
     </form>
     <label htmlFor="ai-action">More document actions</label>
-    <select id="ai-action" value={action} onChange={(event) => setAction(event.target.value)} disabled={busy}>
-      <option value="Find names, dates, definitions, decisions, and action items.">Find key information</option>
-      <option value="Create flashcards using only the supplied text.">Create flashcards</option>
-      <option value="Create quiz questions and answers using only the supplied text.">Create a quiz</option>
-      <option value="Create a study guide using only the supplied text.">Create a study guide</option>
-      <option value="Make an outline of the supplied text and extract headings.">Make an outline</option>
-      <option value="Translate the supplied text into {language}.">Translate</option>
+    <select id="ai-action" value={action} onChange={(event) => setAction(event.target.value as TaskId)} disabled={busy}>
+      {ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}{host ? (a.light ? ' · free' : ' · uses credit') : ''}</option>)}
     </select>
-    {action.includes('{language}') && <label>Target language <input value={language} maxLength={80} onChange={(event) => setLanguage(event.target.value)} /></label>}
+    {taskFor(action)?.language && <label>Language <input value={language} maxLength={80} onChange={(event) => setLanguage(event.target.value)} /></label>}
     <p>Actions use the selected passage when it can be located, otherwise up to six excerpts; they may not cover the entire document.</p>
-    <button type="button" className="button quiet" disabled={busy || !consent || !chunks.length || (action.includes('{language}') && !language.trim())} onClick={() => void ask('action')}>Run action</button>
+    <button type="button" className="button quiet" disabled={busy || !consent || !chunks.length || (Boolean(taskFor(action)?.language) && !language.trim())} onClick={() => void ask('action')}>Run action</button>
     {history.length > 0 && <section aria-label="Chat history for this document"><h3>Chat history for this document</h3>{history.map((entry, index) => <details key={index}><summary>{entry.prompt}</summary><p className="ai-answer">{entry.answer}</p>{entry.sources.filter((source, i, all) => all.findIndex((item) => item.page === source.page) === i).map((source) => <button key={source.page} className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open page {source.page}</button>)}</details>)}<p>History is kept in this tab's session storage; it clears when the tab closes.</p></section>}
     {busy && <div role="status"><p>{progress}</p><button className="button quiet" onClick={() => controller.current?.abort()}>Cancel request</button></div>}
     {error && <p role="alert">{error}</p>}
     {host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}
+    {answer && meta && host && <p className="ai-billing" role="status">{meta.preview ? 'Free preview: a short sample. The full result uses your Ghost Chat balance.' : meta.billing === 'free' ? `Free answer · ${meta.freeLeft ?? 0} free question${meta.freeLeft === 1 ? '' : 's'} left today.` : 'Paid from your Ghost Chat balance.'}</p>}
+    {answer && meta?.preview && host && <button type="button" className="button quiet" onClick={() => askGhostChat(host, 'add-funds')}>Open Ghost Chat Wallet</button>}
     {answer && <section aria-label="AI answer"><h3>Answer</h3><p className="ai-answer">{answer}</p><div className="citation-links" aria-label="Pages used for this answer">{Array.from(new Set(sources.map((source) => source.page))).map((pageNumber) => <button key={pageNumber} className="citation-chip" onClick={() => { onPage(pageNumber); onClose(); }}>Page {pageNumber} · Tap to view</button>)}</div><h3>Excerpts supplied — verify against the document</h3>{sources.filter((source, index, all) => all.findIndex((item) => item.page === source.page) === index).map((source) => <details key={source.page}><summary>Page {source.page}</summary><p>{source.text.slice(0, 400)}</p><button className="button quiet" onClick={() => { onPage(source.page); onClose(); }}>Open source</button></details>)}<p>You can edit and export this answer with Save notes after closing this panel.</p></section>}
     <p>{host ? 'Answers come from Ghost Chat’s AI and name their pages.' : 'Ask AI works inside Ghost Chat (ghostchat.tech/reader).'} Questions use up to six relevant excerpts, not necessarily the whole document.</p>
   </section></div>;
