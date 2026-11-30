@@ -387,3 +387,125 @@
     display: none;
   }
 }
+
+/* The page tools row on an iPad on its side (library open): it may need two lines; it grows instead of spilling over the
+   bars. And the "Ctrl + scroll" hint means nothing on a touch screen. */
+.app-shell .page-toolbar:not(.is-open) {
+  height: auto;
+  flex-shrink: 0; /* the reader area is a column that squeezed it back to 57 px, under the page */
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+@media (hover: none) {
+  .app-shell .zoom-hint {
+    display: none;
+  }
+}
+
+/* A phone on its side (the owner: "it must be able to vertical and horizontal"): little height. The library opens as a
+   drawer from ☰, the reader bar is one row, the dock and the drawing tools are compact, so the page has room. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app-shell .workspace,
+  .app-shell .workspace.library-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .library:not(.is-open) {
+    display: none;
+  }
+
+  .app-shell .library.is-open {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 56;
+    width: min(320px, 60vw);
+    overflow-y: auto;
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px max(14px, env(safe-area-inset-left));
+    border-right: 1px solid var(--border);
+    box-shadow: 14px 0 40px rgba(0, 0, 0, 0.25);
+    animation: library-in 0.22s ease-out;
+  }
+
+  .app-shell .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    border: 0;
+    background: rgba(16, 42, 35, 0.45);
+  }
+
+  .app-shell .reader-menu,
+  .app-shell:not(.library-folded) .reader-menu {
+    display: inline-grid;
+  }
+
+  .app-shell .reader-bar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  }
+
+  .app-shell .reader-bar .reader-bar-title {
+    flex: 1 1 auto;
+    flex-basis: auto;
+    min-width: 0;
+  }
+
+  .app-shell .reader-bar .reader-bar-nav {
+    flex: 0 0 auto;
+    flex-basis: auto;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .app-shell .workspace .reader-dock,
+  .app-shell .workspace:not(.library-hidden) .reader-dock {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .app-shell .reader-dock button {
+    min-height: 40px;
+    min-width: 48px;
+  }
+
+  .app-shell .reader-dock button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .app-shell .drawing-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .app-shell .drawing-toolbar > * {
+    flex: none;
+  }
+
+  .app-shell .drawing-toolbar .drawing-layers,
+  .app-shell .drawing-toolbar .brush-library {
+    flex: none;
+    width: min(420px, 70vw);
+  }
+
+  .app-shell .export-actions {
+    margin-top: 4px;
+  }
+
+  .app-shell .export-buttons .button {
+    min-height: 36px;
+  }
+}
