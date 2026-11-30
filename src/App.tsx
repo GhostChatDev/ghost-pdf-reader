@@ -23,7 +23,7 @@ import { useKeepAwake } from './components/useKeepAwake';
 import { loadSettings, saveSettings, type Settings } from './lib/settings';
 import { DrawingToolbar } from './components/DrawingTools';
 import type { DrawingTool, Stroke } from './components/DrawingTools';
-import { accept, EngineLoadError, fetchDocumentFromUrl, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
+import { accept, EngineLoadError, fetchDocumentFromUrl, matchingPage, matchingSnippets, parseDocument, textOfPage } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
 import { DRAWINGS_STORAGE_KEY, loadDrawings, localSet, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
@@ -220,7 +220,8 @@ export default function App() {
   // Only when the active document changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
-  const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
+  // A Markdown page is a picture of its text (markdown-pages.ts): read aloud reads the text kept with that page.
+  const readableText = active?.kind === 'pdf' ? pageText || textOfPage(active.text, page) : active?.text ?? '';
   const matches = matchingSnippets(active?.text ?? readableText, query);
   const drawingKey = active ? `${active.id}:${page}` : '';
   const strokes = drawings[drawingKey] ?? [];
