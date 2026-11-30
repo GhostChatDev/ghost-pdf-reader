@@ -16,11 +16,14 @@ export function ghostChatHost(): string | null {
   return HOSTS.some((host) => host.test(origin)) ? origin : null;
 }
 
+// A plain field (not `constructor(readonly code)`), so Node can load this file in the tests.
 export class GhostChatError extends Error {
-  constructor(readonly code: string) { super(code); }
+  readonly code: string;
+  constructor(code: string) { super(code); this.code = code; }
 }
 
-// One question through Ghost Chat. Only Ghost Chat's own answer to this question's id counts; Cancel stops waiting.
+// One question through Ghost Chat. Only Ghost Chat's own answer to this question's id counts. Cancel (or closing the
+// panel) stops waiting and tells the Ghost Chat page to stop that question's request, which Ghost Chat then refunds.
 export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal): Promise<string> {
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {
@@ -30,7 +33,10 @@ export function askThroughGhostChat(host: string, question: string, chunks: Chun
       if (data?.type !== 'pipreader:answer' || data.id !== id) return;
       done(() => (data.ok && typeof data.answer === 'string' ? resolve(data.answer) : reject(new GhostChatError(data.error || 'failed'))));
     };
-    const onAbort = () => done(() => reject(new DOMException('Aborted', 'AbortError')));
+    const onAbort = () => done(() => {
+      window.parent.postMessage({ type: 'pipreader:cancel', id }, host);
+      reject(new DOMException('Aborted', 'AbortError'));
+    });
     const timer = setTimeout(() => done(() => reject(new GhostChatError('timeout'))), 120_000);
     function done(finish: () => void) {
       clearTimeout(timer);
