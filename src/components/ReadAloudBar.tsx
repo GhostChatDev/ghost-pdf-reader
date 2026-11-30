@@ -10,7 +10,8 @@ type SpeechWindow = Window & { __pipSpeech?: (e: NativeEvent) => void };
 
 // The read-aloud bar: reads from the page you're on, shows the sentence it's reading, and turns the pages as it goes.
 // Turning the page yourself starts reading there. Closing the bar stops the voice.
-export default function ReadAloudBar({ document, page, onPage, onClose }: { document: ReaderDocument; page: number; onPage: (page: number) => void; onClose: () => void }) {
+// Settings (lib/settings.ts): followPages off leaves the page where it is; showSentence off hides the words.
+export default function ReadAloudBar({ document, page, onPage, onClose, followPages = true, showSentence = true }: { document: ReaderDocument; page: number; onPage: (page: number) => void; onClose: () => void; followPages?: boolean; showSentence?: boolean }) {
   const pdf = document.kind === 'pdf';
   const [from, setFrom] = useState({ page: pdf ? page : 1, n: 0 });
   const sentences = useMemo(() => sentencesFrom(document.text, from.page), [document.text, from]);
@@ -22,6 +23,8 @@ export default function ReadAloudBar({ document, page, onPage, onClose }: { docu
   const reader = useRef<Reader | null>(null);
   const rateNow = useRef(rate);
   const shown = useRef(page); // the page this bar turned to last, so its own turns don't restart the reading
+  const follow = useRef(followPages);
+  follow.current = followPages;
 
   useEffect(() => {
     setProblem(''); setIndex(0); setFinished(false);
@@ -40,7 +43,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose }: { docu
         if (e.type === 'sentence') {
           setIndex(e.index);
           const p = sentences[e.index]?.page;
-          if (pdf && p && p !== shown.current) { shown.current = p; onPage(p); }
+          if (pdf && p && p !== shown.current && follow.current) { shown.current = p; onPage(p); }
         } else if (e.type === 'playing') setPlaying(e.value);
         else if (e.type === 'done') { setPlaying(false); setFinished(true); }
         else { setPlaying(false); setProblem('Reading stopped. Press play to try again.'); }
@@ -82,7 +85,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose }: { docu
       </label>
     </div>
     <p className="read-aloud-now">
-      {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{now.text}</> : '')}
+      {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
     </p>
     <button className="icon-button" onClick={onClose} aria-label="Stop reading and close"><X size={18} /></button>
   </section>;

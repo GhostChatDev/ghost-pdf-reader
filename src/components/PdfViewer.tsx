@@ -4,7 +4,7 @@ import { usePinchZoom } from './usePinchZoom';
 import type { Layers } from '../lib/layers';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
-import { DrawingLayer } from './DrawingTools';
+import { DrawingLayer, type DrawingSettings } from './DrawingTools';
 import { textLayerStyle } from '../lib/pdf-layout';
 import type { DrawingTool, Stroke } from './DrawingTools';
 
@@ -17,6 +17,7 @@ type PageProps = {
   strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
   whole?: boolean; // one page on screen: the whole reading area is its canvas (two fingers anywhere zoom it)
+  settings?: DrawingSettings & { pinchZoom?: boolean }; onUndo?: () => void; // Settings (lib/settings.ts)
 };
 type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
   fitToken: number; onFitZoom: (zoom: number) => void;
@@ -29,7 +30,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
 const fittedTokens = new Map<string, number>();
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -91,7 +92,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     fitNow();
   }, [fitToken, size_.width, size_.height]);
   // Pinch, trackpad pinch: Procreate-style zoom of the page and its drawing (usePinchZoom); a quick pinch in fits.
-  usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow, whole });
+  usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow, whole, pinchZoom: settings?.pinchZoom, twoFingerMove: settings?.twoFingerMove, drawing: tool !== 'select' });
 
   function selectedText() {
     const value = window.getSelection()?.toString().trim() || '';
@@ -124,7 +125,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} />
+        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} settings={settings} onUndo={onUndo} />
         {overlay}
       </div>
     </div>
