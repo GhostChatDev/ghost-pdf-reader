@@ -86,6 +86,29 @@
   display: none;
 }
 
+/* Save a copy, Share file and Delete file: icons on the desktop bar (their names are the tooltip and what a screen
+   reader says), named in the phone's More sheet. The bar's actions wrap rather than run off a narrower screen. */
+@media (min-width: 900px) {
+  .app-shell .reader-bar .document-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .app-shell .reader-bar .file-action {
+    min-width: 44px;
+    padding-inline: 12px;
+  }
+
+  .app-shell .reader-bar .file-action .action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 @keyframes reader-sheet-up {
   from {
     opacity: 0;
