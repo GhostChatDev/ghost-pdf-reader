@@ -86,10 +86,18 @@ export type DrawingEngineState = {
   touchPoints: Map<number, { clientX: number; clientY: number }>;
   pinchState: { dist: number; midX: number; midY: number } | null;
   isGesture: boolean;
+  strokeTool: DrawingTool | null; // this stroke's tool: the eraser while the pen's side button is held
 };
+
+// A pen (S Pen, Apple Pencil) has touched the page this visit: from then on a finger never draws, it moves the page
+// (two fingers zoom), like Procreate, so a resting palm or a scrolling finger can't leave a mark.
+export const penMemory = { seen: false };
+// The S Pen's side (barrel) button, or a pen turned to its eraser end: erase while it's held.
+const erasing = (buttons?: number) => Boolean(buttons && (buttons & 2 || buttons & 32));
 
 export function createDrawingEngineState(): DrawingEngineState {
   return {
+    strokeTool: null,
     draft: null,
     erased: new Set(),
     drawing: false,
@@ -117,6 +125,7 @@ export type DrawingPointerEventInput = {
   clientY: number;
   box?: { left: number; top: number; width: number; height: number };
   now?: number;
+  buttons?: number; // PointerEvent.buttons: 2 the pen's side button, 32 its eraser end
 };
 
 export type DrawingEngineConfig = {
@@ -167,6 +176,7 @@ function cancelActiveStroke(state: DrawingEngineState) {
   state.activePointerId = null;
   state.draft = null;
   state.erased = new Set();
+  state.strokeTool = null;
 }
 
 export function handleDrawingPointerDown(
@@ -178,6 +188,7 @@ export function handleDrawingPointerDown(
   const pType = normalizePointerType(ev.pointerType, ev.pressure);
   const now = ev.now ?? Date.now();
   if (pType === 'pen') {
+    penMemory.seen = true;
     state.activeStylusPointers.add(ev.pointerId);
     state.stylusActiveUntil = now + 800;
     if (state.drawing && state.activePointerId !== null && state.activePointerId !== ev.pointerId) {
@@ -198,13 +209,16 @@ export function handleDrawingPointerDown(
       return { prevented: true, captured: true };
     }
     if (state.isGesture) return { prevented: false, captured: false };
+    if (penMemory.seen) return { prevented: true, captured: true }; // a finger moves the page (handleDrawingPointerMove)
   }
+  const tool: DrawingTool = pType === 'pen' && erasing(ev.buttons) ? 'eraser' : cfg.tool;
+  state.strokeTool = tool;
   state.drawing = true;
   state.activePointerId = ev.pointerId;
   const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
-  if (cfg.tool === 'eraser') {
+  if (tool === 'eraser') {
     state.erased = new Set(cfg.strokes.filter((s) => nearStroke(p, s)).map((s) => s.id));
-  } else if (cfg.tool === 'note') {
+  } else if (tool === 'note') {
     state.drawing = false;
     state.activePointerId = null;
     const text = cfg.promptNote ? cfg.promptNote() : (typeof window !== 'undefined' ? window.prompt('Sticky note text:') : null);
@@ -212,8 +226,8 @@ export function handleDrawingPointerDown(
       cfg.onChange([...cfg.strokes, { id: crypto.randomUUID(), tool: 'note', color: cfg.color, size: cfg.size, opacity: cfg.opacity, points: [p], noteText: text.trim(), pointerType: pType }]);
     }
   } else {
-    const baseSize = cfg.tool === 'pencil' ? Math.max(2, cfg.size * 0.6) : cfg.tool === 'marker' ? cfg.size * 1.5 : cfg.size;
-    state.draft = { id: crypto.randomUUID(), tool: cfg.tool, color: cfg.color, size: baseSize, opacity: cfg.tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType };
+    const baseSize = tool === 'pencil' ? Math.max(2, cfg.size * 0.6) : tool === 'marker' ? cfg.size * 1.5 : cfg.size;
+    state.draft = { id: crypto.randomUUID(), tool: tool as Stroke['tool'], color: cfg.color, size: baseSize, opacity: tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType };
   }
   return { prevented: true, captured: true };
 }
@@ -222,15 +236,21 @@ export function handleDrawingPointerMove(
   state: DrawingEngineState,
   ev: DrawingPointerEventInput,
   cfg: DrawingEngineConfig
-): { prevented: boolean; panDelta?: { dx: number; dy: number } } {
+): { prevented: boolean; panDelta?: { dx: number; dy: number }; scroll?: { dx: number; dy: number } } {
   const pType = normalizePointerType(ev.pointerType, ev.pressure);
   const now = ev.now ?? Date.now();
   if (pType === 'pen') {
-    state.stylusActiveUntil = now + 800;
+    // Only a pen touching the screen counts: a hovering one (no pressure, no button) never holds fingers off.
+    if (ev.pressure > 0 || ((ev.buttons ?? 0) & 1)) state.stylusActiveUntil = now + 800;
   } else if (pType === 'touch') {
     if (state.activeStylusPointers.size > 0 || now < state.stylusActiveUntil) return { prevented: false };
-    if (state.touchPoints.has(ev.pointerId)) {
+    const before = state.touchPoints.get(ev.pointerId);
+    if (before) {
       state.touchPoints.set(ev.pointerId, { clientX: ev.clientX, clientY: ev.clientY });
+    }
+    // Since a pen touched the page, one finger moves it (the drawing layer scrolls by `scroll`).
+    if (penMemory.seen && before && state.touchPoints.size === 1 && !state.isGesture) {
+      return { prevented: true, scroll: { dx: ev.clientX - before.clientX, dy: ev.clientY - before.clientY } };
     }
     if (state.touchPoints.size >= 2) {
       if (state.drawing) cancelActiveStroke(state);
@@ -263,7 +283,7 @@ export function handleDrawingPointerMove(
   }
   if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return { prevented: false };
   const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
-  if (cfg.tool === 'eraser') {
+  if ((state.strokeTool ?? cfg.tool) === 'eraser') {
     const hits = cfg.strokes.filter((s) => !state.erased.has(s.id) && nearStroke(p, s)).map((s) => s.id);
     if (hits.length) state.erased = new Set([...state.erased, ...hits]);
   } else if (state.draft) {
@@ -294,13 +314,14 @@ export function handleDrawingPointerUp(
   if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return;
   state.drawing = false;
   state.activePointerId = null;
-  if (cfg.tool === 'eraser') {
+  if ((state.strokeTool ?? cfg.tool) === 'eraser') {
     cfg.onChange(cfg.strokes.filter((s) => !state.erased.has(s.id)));
   } else if (state.draft && state.draft.points.length > 1) {
     cfg.onChange([...cfg.strokes, state.draft]);
   }
   state.draft = null;
   state.erased = new Set();
+  state.strokeTool = null;
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };

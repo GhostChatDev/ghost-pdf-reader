@@ -4,7 +4,7 @@ import { anchorDelta, distance, heldScale, midpoint, pinchEnd, wheelScale, type 
 
 // The box that scrolls the page across or down: the nearest one that has room to scroll, else the window. (The page's
 // own box grows with the page; a wide page scrolls across in .pdf-page-wrap, and down in the reader or the window.)
-function scroller(from: HTMLElement, axis: 'x' | 'y'): Element {
+function scroller(from: Element, axis: 'x' | 'y'): Element {
   for (let el = from.parentElement; el; el = el.parentElement) {
     const s = getComputedStyle(el);
     const overflow = axis === 'x' ? s.overflowX : s.overflowY;
@@ -13,9 +13,9 @@ function scroller(from: HTMLElement, axis: 'x' | 'y'): Element {
   }
   return document.scrollingElement || document.documentElement;
 }
-const scrollBy = (stage: HTMLElement, dx: number, dy: number) => {
-  scroller(stage, 'x').scrollLeft += dx;
-  scroller(stage, 'y').scrollTop += dy;
+export const scrollPageBy = (from: Element, dx: number, dy: number) => {
+  scroller(from, "x").scrollLeft += dx;
+  scroller(from, "y").scrollTop += dy;
 };
 
 type Live = { startDist: number; startMid: Point; mid: Point; scale: number; at: number; fraction: Point; byWheel: boolean };
@@ -39,7 +39,7 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
     stage.style.transform = '';
     stage.style.willChange = '';
     const { dx, dy } = anchorDelta({ fraction: p.fraction, target: p.target, page: canvas.getBoundingClientRect() });
-    scrollBy(stage, dx, dy);
+    scrollPageBy(stage, dx, dy);
   }, [opts.size.width, opts.size.height, stageRef, canvasRef]);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
       const done = pinchEnd({ zoom: o.current.zoom, scale: g.scale, ms: g.byWheel ? 10_000 : performance.now() - g.at, min: MIN_ZOOM, max: MAX_ZOOM });
       const clear = () => { stage.style.transform = ''; stage.style.willChange = ''; };
       if (done.fit) { clear(); o.current.onFit(); return; }
-      if (done.zoom === o.current.zoom) { clear(); scrollBy(stage, g.startMid.x - g.mid.x, g.startMid.y - g.mid.y); return; } // two fingers only moved
+      if (done.zoom === o.current.zoom) { clear(); scrollPageBy(stage, g.startMid.x - g.mid.x, g.startMid.y - g.mid.y); return; } // two fingers only moved
       pending.current = { fraction: g.fraction, target: g.mid };
       o.current.onZoom(done.zoom);
       window.setTimeout(() => { if (pending.current) { pending.current = null; clear(); } }, 2500); // the redraw never came
