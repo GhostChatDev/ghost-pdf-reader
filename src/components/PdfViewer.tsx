@@ -36,12 +36,18 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   const [items, setItems] = useState<TextItem[]>([]);
   const [size_, setSize] = useState({ width: 0, height: 0 });
   const [error, setError] = useState('');
+  // The drawing in progress on this page's one canvas: a new page, zoom or turn cancels it and waits for it to stop
+  // before drawing again (turning pages faster than they draw showed "Cannot use the same canvas...").
+  const drawing = useRef<{ cancel: () => void; promise: Promise<unknown> } | null>(null);
 
   useEffect(() => {
     if (!document.pdf) return;
     let alive = true;
     setError('');
     void document.pdf.getPage(page).then(async (pdfPage) => {
+      if (!alive) return;
+      const before = drawing.current;
+      if (before) { before.cancel(); await before.promise.catch(() => {}); }
       if (!alive) return;
       const viewport = pdfPage.getViewport({ scale: zoom, rotation: (pdfPage.rotate + rotation) % 360 });
       const canvas = canvasRef.current;
@@ -50,7 +56,9 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
       canvas.height = Math.ceil(viewport.height);
       const context = canvas.getContext('2d');
       if (!context) return;
-      await pdfPage.render({ canvas, canvasContext: context, viewport }).promise;
+      const task = pdfPage.render({ canvas, canvasContext: context, viewport });
+      drawing.current = task;
+      try { await task.promise; } finally { if (drawing.current === task) drawing.current = null; }
       if (!alive) return;
       const scale1 = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
       setSize({ width: viewport.width, height: viewport.height });
@@ -63,9 +71,10 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
       });
       if (alive) { setItems(next); onText(next.map((item) => item.text).join(' ')); }
     }).catch((reason) => {
-      if (alive) setError(reason instanceof Error ? reason.message : 'Unable to render this PDF page.');
+      if (!alive || (reason as { name?: string })?.name === 'RenderingCancelledException') return; // left behind on purpose
+      setError(reason instanceof Error ? reason.message : 'Unable to render this PDF page.');
     });
-    return () => { alive = false; };
+    return () => { alive = false; drawing.current?.cancel(); };
   }, [document, page, zoom, rotation]);
 
   // Fitted to the screen it's on (src/lib/fit.ts): when a file opens and when Fit is pressed. Waits for the first draw,
