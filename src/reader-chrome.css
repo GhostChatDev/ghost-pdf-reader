@@ -215,3 +215,8 @@
     animation: none;
   }
 }
+
+/* Pinch on the page is PipReader's own zoom (usePinchZoom), never the browser zooming the whole app; one finger scrolls. */
+.pdf-stage {
+  touch-action: pan-x pan-y;
+}

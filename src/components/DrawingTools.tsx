@@ -74,13 +74,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
     const { strokes: mine, onActive } = drawOnActive(strokes, layers ?? defaultLayers());
     return { width, height, tool, color, size, opacity, strokes: mine, onChange: (next: Stroke[]) => onChange(onActive(next)), onPinchZoom, onTwoFingerPan };
   }
-  function panContainer(svg: SVGSVGElement, dx: number, dy: number) {
-    const stage = svg.closest('.pdf-stage, .continuous-scroll, .pdf-page-wrap, .reader-area') as HTMLElement | null;
-    if (stage) {
-      stage.scrollLeft -= dx;
-      stage.scrollTop -= dy;
-    }
-  }
+  // Two fingers (pinch and pan) are the page's gesture now (usePinchZoom: live, then sharp); here they only stop a stroke.
   function down(event: React.PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
     const res = handleDrawingPointerDown(engine.current, {
@@ -108,7 +102,6 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       box,
     }, getConfig());
     if (res.prevented) event.preventDefault();
-    if (res.panDelta) panContainer(event.currentTarget, res.panDelta.dx, res.panDelta.dy);
     setTick((t) => t + 1);
   }
   function up(event: React.PointerEvent<SVGSVGElement>) {

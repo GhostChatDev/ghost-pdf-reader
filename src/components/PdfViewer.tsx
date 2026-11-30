@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { clampZoom, fitZoomFor, isPicture } from '../lib/fit';
+import { fitZoomFor, isPicture } from '../lib/fit';
+import { usePinchZoom } from './usePinchZoom';
 import type { Layers } from '../lib/layers';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
@@ -26,6 +27,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
 function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<TextItem[]>([]);
   const [size_, setSize] = useState({ width: 0, height: 0 });
   const [error, setError] = useState('');
@@ -64,12 +66,18 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   // Fitted to the screen it's on (src/lib/fit.ts): when a file opens and when Fit is pressed. Waits for the first draw,
   // which gives the page's size: a file opened at 100% never got fitted before (a 2000 px picture on a phone).
   const fitted = useRef(0);
+  const fitNow = () => {
+    if (!onFitZoom || !size_.width || !wrapRef.current) return;
+    const area = { width: Math.max(160, wrapRef.current.clientWidth - 32), height: Math.max(200, window.innerHeight - 120) };
+    onFitZoom(fitZoomFor({ width: size_.width / zoom, height: size_.height / zoom }, area, isPicture(document.file)));
+  };
   useEffect(() => {
     if (!onFitZoom || !fitToken || fitted.current === fitToken || !size_.width || !wrapRef.current) return;
     fitted.current = fitToken;
-    const area = { width: Math.max(160, wrapRef.current.clientWidth - 32), height: Math.max(200, window.innerHeight - 120) };
-    onFitZoom(fitZoomFor({ width: size_.width / zoom, height: size_.height / zoom }, area, isPicture(document.file)));
+    fitNow();
   }, [fitToken, size_.width, size_.height]);
+  // Pinch, trackpad pinch: Procreate-style zoom of the page and its drawing (usePinchZoom); a quick pinch in fits.
+  usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow });
 
   function selectedText() {
     const value = window.getSelection()?.toString().trim() || '';
@@ -97,12 +105,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <button className="button quiet" onClick={copy}>Copy selection</button>
         <button className="button quiet" onClick={() => void share()}>Share selection</button>
       </div>}
-      <div className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
+      <div ref={stageRef} className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
         <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} onPinchZoom={onFitZoom ? (ratio) => onFitZoom(Number(clampZoom(zoom * ratio).toFixed(2))) : undefined} />
+        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} />
         {overlay}
       </div>
     </div>
