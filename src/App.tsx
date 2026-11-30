@@ -9,6 +9,8 @@ import './reader-chrome.css';
 import LofiButton from './components/LofiButton';
 import AskDocumentPanel from './components/AskDocumentPanel';
 import ReadAloudBar from './components/ReadAloudBar';
+import ContinueReading from './components/ContinueReading';
+import { timeAgo } from './lib/progress';
 import PdfViewer from './components/PdfViewer';
 import Mascot from './components/Mascot';
 import ExportDialog from './components/ExportDialog';
@@ -27,8 +29,8 @@ import { createWriteQueue, matchHeld } from './lib/librarySync';
 
 type Panel = 'import' | 'privacy' | 'export' | '';
 
-function metaOf(doc: { id: string; name: string; favorite?: boolean; folder?: string; bookmarks?: number[]; lastPage?: number }, order: number): StoredMeta {
-  return { id: doc.id, name: doc.name, favorite: Boolean(doc.favorite), folder: doc.folder ?? 'General', bookmarks: doc.bookmarks ?? [], lastPage: doc.lastPage ?? 1, order };
+function metaOf(doc: { id: string; name: string; favorite?: boolean; folder?: string; bookmarks?: number[]; lastPage?: number; openedAt?: number }, order: number): StoredMeta {
+  return { id: doc.id, name: doc.name, favorite: Boolean(doc.favorite), folder: doc.folder ?? 'General', bookmarks: doc.bookmarks ?? [], lastPage: doc.lastPage ?? 1, order, ...(doc.openedAt ? { openedAt: doc.openedAt } : {}) };
 }
 
 export default function App() {
@@ -56,6 +58,12 @@ export default function App() {
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
   const [readOpen, setReadOpen] = useState(false);
+  // When each file was last opened (kept on the device with its reading state): the home screen and the library say so.
+  // A list of its own: stamping the open document itself would make its page start drawing again mid-draw.
+  const [opened, setOpened] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (activeId) setOpened((now) => ({ ...now, [activeId]: Date.now() }));
+  }, [activeId]);
   const [sheet, setSheet] = useState<'' | 'pages' | 'more'>(''); // phones: the Pages and More sheets
   const [drawOpen, setDrawOpen] = useState(false); // the drawing tools show only while drawing
   const toggleDraw = () => { if (drawOpen) setTool('select'); setDrawOpen(!drawOpen); setSheet(''); };
@@ -117,11 +125,13 @@ export default function App() {
     let cancelled = false;
     loadLibrary().then(async (records) => {
       const restoredDocs: ReaderDocument[] = [];
+      const restoredOpened: Record<string, number> = {};
       for (const record of records) {
         try {
           const file = new File([record.bytes], record.fileName, { type: record.type });
           const parsed = await parseDocument(file);
           restoredDocs.push({ ...parsed, id: record.id, name: record.name, favorite: record.favorite, folder: record.folder, bookmarks: record.bookmarks, lastPage: Math.min(Math.max(1, record.lastPage), parsed.pageCount) });
+          if (record.openedAt) restoredOpened[record.id] = record.openedAt;
           storedMeta.current.set(record.id, JSON.stringify(metaOf(record, record.order)));
         } catch {
           // Can't reopen without the user (password-protected): keep the stored copy and its state.
@@ -130,6 +140,7 @@ export default function App() {
       }
       if (cancelled) return;
       setLocked([...heldRecords.current]);
+      setOpened((now) => ({ ...restoredOpened, ...now }));
       if (heldRecords.current.length) setError(`Kept on this device but locked: ${heldRecords.current.map((r) => r.name).join(', ')}. Open it again with its password to resume where you left off.`);
       setDocuments((current) => [...restoredDocs, ...current.filter((doc) => !restoredDocs.some((r) => r.id === doc.id))]);
     }).catch(() => { if (!cancelled) warnStorage(); }).finally(() => { if (!cancelled) setRestored(true); });
@@ -143,7 +154,7 @@ export default function App() {
       if (!ids.has(id)) { storedMeta.current.delete(id); enqueue(() => deleteDocument(id)).catch(warnStorage); }
     }
     documents.forEach((doc, order) => {
-      const meta = metaOf(doc, order);
+      const meta = metaOf({ ...doc, openedAt: opened[doc.id] }, order);
       const json = JSON.stringify(meta);
       const previous = storedMeta.current.get(doc.id);
       if (previous === json) return;
@@ -159,7 +170,7 @@ export default function App() {
         if (!storedMeta.current.has(doc.id)) await deleteDocument(doc.id);
       }).catch(() => { storedMeta.current.delete(doc.id); warnStorage(); });
     });
-  }, [documents, restored, warnStorage]);
+  }, [documents, opened, restored, warnStorage]);
 
   const active = documents.find((document) => document.id === activeId);
   // Per-document reading memory: switching files resumes the last page and restores bookmarks.
@@ -360,7 +371,7 @@ export default function App() {
           <button type="button" className="button quiet library-filter" aria-label="Show favorite documents only" title="Show favorites only" onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly}>{favoritesOnly ? '★' : '☆'}</button>
         </div>
         {documents.length === 0 ? <div className="library-empty" role="status"><FileText size={25} /><p>Your PDFs and documents will appear here.</p></div> : <><ul className="file-list">{documents.filter((d) => (!favoritesOnly || d.favorite) && d.name.toLowerCase().includes(libraryFilter.trim().toLowerCase())).map((document) => <li key={document.id} className={document.id === activeId ? 'active' : ''}>
-          <button className="file-open" onClick={() => openDocument(document.id)}><b className="file-badge" aria-hidden="true">{document.kind === 'pdf' ? 'PDF' : document.kind.slice(0, 4).toUpperCase()}</b><span>{document.name}<small>{document.kind === 'pdf' ? `Page count: ${document.pageCount}` : 'Text document'}{document.id === activeId ? ' · Open now' : ` · Last page ${document.lastPage ?? 1}`}</small></span></button>
+          <button className="file-open" onClick={() => openDocument(document.id)}><b className="file-badge" aria-hidden="true">{document.kind === 'pdf' ? 'PDF' : document.kind.slice(0, 4).toUpperCase()}</b><span>{document.name}<small>{document.kind === 'pdf' ? `Page count: ${document.pageCount}` : 'Text document'}{document.id === activeId ? ' · Open now' : ` · Last page ${document.lastPage ?? 1}${opened[document.id] ? ` · opened ${timeAgo(opened[document.id])}` : ''}`}</small></span></button>
           <button className="icon-button" onClick={() => toggleFavorite(document.id)} aria-label={`Favorite ${document.name}`}>{document.favorite ? '★' : '☆'}</button>
           <button className="icon-button" onClick={() => renameDocument(document.id)} aria-label={`Rename ${document.name}`} title="Rename">✎</button>
           <button className="icon-button" onClick={() => duplicateDocument(document.id)} aria-label={`Duplicate ${document.name}`} title="Duplicate">⧉</button>
@@ -383,8 +394,7 @@ export default function App() {
           <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => inputRef.current?.click()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
           <p className="citation-note">Every answer points to its source page so you can check it. (Contracts, papers, manuals...)</p>
           <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>More formats: MD, TXT, DOCX, CSV, XLSX, links</button><button className="other-formats" onClick={() => { setAskAfterImport(true); inputRef.current?.click(); }} disabled={loading}><MessageSquareText size={16} />Open & ask Pip</button></div>
-          <section className="recent-reads" aria-label="Recent Reads"><h2>Recent Reads</h2>{documents.length ? null : <p>Nothing opened yet. Files you open are kept on this device and appear here.</p>}</section>
-          {documents.length > 0 && <section className="journey-card" aria-label="Continue your reading journey"><h2>Continue your reading journey</h2><ul>{documents.slice(0, 3).map((doc) => <li key={doc.id}><button className="journey-item" onClick={() => openDocument(doc.id)}><FileText size={20} /><span><strong>{doc.name}</strong><small>Page {doc.lastPage ?? 1} of {doc.pageCount}</small></span><ArrowRight size={18} /></button></li>)}</ul></section>}
+          {documents.length ? <ContinueReading documents={documents.map((doc) => (opened[doc.id] ? { ...doc, openedAt: opened[doc.id] } : doc))} onOpen={openDocument} /> : <section className="recent-reads" aria-label="Recent Reads"><h2>Recent Reads</h2><p>Nothing opened yet. Files you open are kept on this device and appear here.</p></section>}
         </section> : <>
           {/* The owner's mockups (30 Nov 2026): one charcoal bar. Phones: ✕, "PIPReader | name", More; then the page pill
               and Ask Pip. Desktop: all in one row. The rest of the tools fold into the dock, Pages, Draw and More. */}
