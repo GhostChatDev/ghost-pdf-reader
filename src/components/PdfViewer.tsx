@@ -91,11 +91,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   return (
     <div className="pdf-page-wrap" ref={wrapRef} style={{ position: 'relative' }}>
       {error && <div className="reader-status" role="alert">{error}</div>}
-      <div className="page-toolbar">
+      {/* Only with text selected: the page pill in the reader bar already says which page this is. */}
+      {selected && <div className="page-toolbar selection-bar">
         <span>Page {page}</span>
-        <button className="button quiet" disabled={!selected} onClick={copy}>Copy selection</button>
-        <button className="button quiet" disabled={!selected} onClick={() => void share()}>Share selection</button>
-      </div>
+        <button className="button quiet" onClick={copy}>Copy selection</button>
+        <button className="button quiet" onClick={() => void share()}>Share selection</button>
+      </div>}
       <div className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
         <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
