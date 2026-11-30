@@ -64,7 +64,7 @@ export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): Record<
 export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
 export type PointerDevice = 'pen' | 'mouse' | 'touch';
 export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice };
-export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice };
+export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */ };
 
 export function strokeSegmentWidth(stroke: Pick<Stroke, 'tool' | 'size' | 'pointerType'>, previous: StrokePoint, current: StrokePoint): number {
   const isStylus = stroke.pointerType === 'pen' || previous.pointerType === 'pen' || current.pointerType === 'pen';

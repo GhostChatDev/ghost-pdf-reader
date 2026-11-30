@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clampZoom, fitZoomFor, isPicture } from '../lib/fit';
+import type { Layers } from '../lib/layers';
 import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 import { DrawingLayer } from './DrawingTools';
@@ -12,7 +13,7 @@ type PageProps = {
   document: ReaderDocument; page: number; zoom: number; rotation: number; query: string;
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
   tool: DrawingTool; color: string; size: number; opacity: number;
-  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void;
+  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
 };
 type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
@@ -22,7 +23,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken'> & {
 };
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, overlay, onFitZoom, fitToken }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<TextItem[]>([]);
@@ -100,7 +101,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} onChange={onStrokes} onPinchZoom={onFitZoom ? (ratio) => onFitZoom(Number(clampZoom(zoom * ratio).toFixed(2))) : undefined} />
+        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} onPinchZoom={onFitZoom ? (ratio) => onFitZoom(Number(clampZoom(zoom * ratio).toFixed(2))) : undefined} />
         {overlay}
       </div>
     </div>
