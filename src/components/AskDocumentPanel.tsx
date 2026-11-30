@@ -46,7 +46,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   useEffect(() => { sessionSet(historyKey, history); }, [historyKey, history]);
   const [action, setAction] = useState<TaskId>('simple');
   const [actionsOpen, setActionsOpen] = useState(false);
-  // Free (and how many free questions are left today), a short free preview of a heavy task, or paid (lib/ghostchat.ts).
+  // Free (and how many free messages are left today, shared with Ghost Chat), a short free preview of a heavy task, or paid (lib/ghostchat.ts).
   const [meta, setMeta] = useState<AnswerMeta | null>(null);
   const [language, setLanguage] = useState('Spanish');
   const controller = useRef<AbortController | null>(null);
@@ -116,7 +116,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   };
   const conversation = [...history].reverse(); // stored newest first; read top to bottom
 
-  return <div className="modal-backdrop pip-chat-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return <div className="modal-backdrop pip-chat-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section className="pip-chat" role="dialog" aria-modal="true" aria-labelledby="ask-title">
       <header className="pip-chat-head">
         <div>
@@ -134,7 +134,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
             <strong>Pip</strong>
             <p>Hi! Ask me anything about this document. Every answer names its pages, so you can tap one and check it.</p>
             {host
-              ? <p className="pip-chat-note">AI uses your Ghost Chat account: <b>20 free light questions a day</b>, shared with Ghost Chat (questions, explaining a passage simply or in your language, hard words). Study material and whole-document tasks are paid from your Ghost Chat balance (what the AI costs plus 20%); without credit they give a short free preview. Reading stays free.</p>
+              ? <p className="pip-chat-note">AI uses your Ghost Chat account: <b>20 free messages a day</b>, shared with Ghost Chat, for light questions (asking, explaining a passage simply or in your language, hard words). Study material and whole-document tasks are paid from your Ghost Chat balance (what the AI costs plus 20%); without credit they give a short free preview. Reading stays free.</p>
               : <p className="pip-chat-note">Ask AI works with a Ghost Chat account: open <b>ghostchat.tech/reader</b> and sign in. Reading here stays free, and your documents stay on this device.</p>}
             <details className="ai-help">
               <summary>What Pip’s AI can do</summary>
@@ -171,7 +171,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
                 <summary>Check the source</summary>
                 {onePerPage(entry.sources).map((source) => <div key={source.page} className="source-card"><b>Source · Page {source.page}</b><p>{source.text.slice(0, 300)}</p></div>)}
               </details>
-              {index === conversation.length - 1 && host && meta && <p className="ai-billing" role="status">{meta.preview ? 'Free preview: a short sample. The full result uses your Ghost Chat balance.' : meta.billing === 'free' ? `Free answer · ${meta.freeLeft ?? 0} free question${meta.freeLeft === 1 ? '' : 's'} left today.` : 'Paid from your Ghost Chat balance.'}</p>}
+              {index === conversation.length - 1 && host && meta && <p className="ai-billing" role="status">{meta.preview ? 'Free preview: a short sample. The full result uses your Ghost Chat balance.' : meta.billing === 'free' ? `Free answer · ${meta.freeLeft ?? 0} free message${meta.freeLeft === 1 ? '' : 's'} left today.` : 'Paid from your Ghost Chat balance.'}</p>}
               {index === conversation.length - 1 && host && meta?.preview && <button type="button" className="button quiet" onClick={() => askGhostChat(host, 'add-funds')}>Open Ghost Chat Wallet</button>}
             </div>
           </div>
@@ -194,7 +194,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
           <button type="button" className="pip-chat-plus" aria-label="Actions" aria-expanded={actionsOpen} onClick={() => setActionsOpen(!actionsOpen)}><Plus size={20} /></button>
           <label className="visually-hidden" htmlFor="document-question">Ask your PDF anything</label>
           <textarea id="document-question" rows={1} value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={4000} disabled={busy} placeholder="Ask your PDF anything…"
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (ready && question.trim()) void ask('question'); } }} />
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); if (ready && question.trim()) void ask('question'); } }} />
           <button className="pip-chat-send" aria-label="Send" disabled={!ready || !question.trim()}><SendHorizontal size={20} /></button>
         </form>
         <p className="pip-chat-foot">{host ? 'Answers come from Ghost Chat’s AI and name their pages.' : 'Ask AI works inside Ghost Chat (ghostchat.tech/reader).'} AI may miss context or make mistakes: check the page. Questions use up to six relevant excerpts. The chat is kept for this tab.</p>

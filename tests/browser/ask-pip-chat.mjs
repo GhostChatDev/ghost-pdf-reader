@@ -36,7 +36,8 @@ try {
     await page.route('**/api/ask-document', async (route) => {
       asked += 1;
       const body = JSON.parse(route.request().postData() || '{}');
-      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ answer: body.task === 'simple' ? 'In short: send your form before 3 March (page 2).' : 'Applications close on 3 March (page 2).' }) });
+      if (body.question === 'Slow one?') await new Promise((r) => setTimeout(r, 1500));
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ answer: body.question === 'Slow one?' ? 'Here is the slow answer (page 2).' : body.task === 'simple' ? 'In short: send your form before 3 March (page 2).' : 'Applications close on 3 March (page 2).' }) });
     });
     await page.goto(BASE);
     await page.locator('input[type=file]').first().setInputFiles({ name: 'Guide.pdf', mimeType: 'application/pdf', buffer: threePagePdf() });
@@ -72,6 +73,18 @@ try {
     await chat.getByRole('menuitem', { name: /Explain simply/ }).click();
     await chat.getByText('In short: send your form before 3 March (page 2).').waitFor();
     if (asked !== 2) failures.push(`${name}: expected 2 questions sent, saw ${asked}`);
+    // Review, 30 Nov 2026: Enter while a Chinese, Japanese or Korean word is still being typed doesn't send it.
+    await box.fill('半分');
+    await box.evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229, bubbles: true, cancelable: true })));
+    await page.waitForTimeout(300);
+    if (asked !== 2) failures.push(`${name}: Enter while composing a word sent the question`);
+    // Clicking beside the chat while Pip is answering doesn't close it and lose the answer.
+    await box.fill('Slow one?');
+    await chat.getByRole('button', { name: 'Send' }).click();
+    await page.mouse.click(8, Math.round(viewport.height / 2));
+    await page.waitForTimeout(300);
+    if (!(await chat.count())) failures.push(`${name}: a click beside the chat while Pip answers closed it (the answer was lost)`);
+    else { try { await chat.getByText('Here is the slow answer (page 2).').waitFor({ timeout: 5000 }); } catch { failures.push(`${name}: the slow answer never showed`); } }
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` });
     await context.close();
   }
