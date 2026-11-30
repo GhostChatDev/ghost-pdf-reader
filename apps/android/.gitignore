@@ -1,0 +1,6 @@
+# Made by build-web.sh from the website (npm run build), and Gradle's own output.
+app/src/main/assets/web/
+build/
+app/build/
+.gradle/
+local.properties
