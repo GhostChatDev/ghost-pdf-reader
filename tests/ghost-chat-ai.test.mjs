@@ -75,7 +75,7 @@ test('the free count and a free preview come back with the answer; used-up free 
     assert.match(await asked, /Mitosis/);
     assert.deepEqual(meta, { billing: 'free', freeLeft: 6, preview: true });
     const used = ghostChatMessage('free_limit');
-    assert.match(used.text, /10 free/);
+    assert.match(used.text, /20 free messages are used \(they’re shared with Ghost Chat\)/); // one pool since 30 Nov 2026
     assert.equal(used.action, 'add-funds');
   } finally {
     delete globalThis.window;
