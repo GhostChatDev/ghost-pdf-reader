@@ -118,6 +118,26 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   );
 }
 
+// Continuous view: a page is drawn only while it's within about a screen and a half of what you see, and let go when
+// you scroll far away (4 GB phones: a 300-page book drew all 300 pages at once). Its place keeps its last height, so
+// the scroll never jumps.
+function NearScreen({ estimate, children }: { estimate: number; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const height = useRef(estimate);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const watch = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && el.offsetHeight) height.current = el.offsetHeight;
+      setNear(entry.isIntersecting);
+    }, { rootMargin: '150% 0px' });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={ref} style={near ? undefined : { minHeight: height.current }}>{near ? children : null}</div>;
+}
+
 // Small canvas thumbnail for one page.
 function PdfThumbnail({ document, page, active, onSelect }: { document: ReaderDocument; page: number; active: boolean; onSelect: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -165,7 +185,9 @@ export default function PdfViewer(props: Props) {
         <div className="continuous-scroll" ref={continuousRef} style={{ overflowY: 'auto', maxHeight: '80vh' }}>
           {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
             <div key={p} data-page={p} id={`pdf-page-${p}`}>
-              <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={onFitZoom} />
+              <NearScreen estimate={Math.round(842 * pageProps.zoom) + 32}>
+                <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={onFitZoom} />
+              </NearScreen>
             </div>
           ))}
         </div>

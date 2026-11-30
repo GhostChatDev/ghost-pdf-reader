@@ -1,8 +1,17 @@
-import * as pdfjs from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { documentKey } from './storage';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+// The PDF engine (pdf.js, about 400 kB of script) loads with the first PDF, not with the app: the home screen, pictures
+// and text files start faster on a slow phone. Once loaded it stays (and the offline cache keeps a copy).
+let engine: Promise<typeof import('pdfjs-dist')> | null = null;
+function pdfEngine() {
+  engine ??= import('pdfjs-dist').then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    return pdfjs;
+  });
+  return engine;
+}
 export type ReaderDocument = {
   id: string;
   /** Instance id: unique per open, so a duplicate never shares the original's chat or strokes. */
@@ -11,7 +20,7 @@ export type ReaderDocument = {
   kind: 'pdf' | 'text';
   file?: File;
   text: string;
-  pdf?: pdfjs.PDFDocumentProxy;
+  pdf?: PDFDocumentProxy;
   pageCount: number;
   favorite?: boolean;
   folder?: string;
@@ -51,11 +60,11 @@ export async function parseDocument(file: File, password?: string): Promise<Read
   if (problem) throw new Error(problem);
   const isImage = imageExtensions.includes(extension);
   if (extension === 'pdf' || isImage) {
-    let pdf: pdfjs.PDFDocumentProxy;
+    let pdf: PDFDocumentProxy;
     try {
       // Images become a one-page PDF in the browser, so zoom, drawing and export all work on them.
       const data = isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
-      pdf = await pdfjs.getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
+      pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
     } catch (error) {
       const err = error as { name?: string; code?: number; message?: string };
       if (err?.name === 'PasswordException' || /password/i.test(err?.message ?? '')) {
