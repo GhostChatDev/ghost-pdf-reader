@@ -17,7 +17,7 @@ import PageDesigner from './components/PageDesigner';
 import { InstallPrompt } from './components/InstallPrompt';
 import { DrawingToolbar } from './components/DrawingTools';
 import type { DrawingTool, Stroke } from './components/DrawingTools';
-import { accept, fetchDocumentFromUrl, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
+import { accept, EngineLoadError, fetchDocumentFromUrl, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
 import { DRAWINGS_STORAGE_KEY, loadDrawings, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
@@ -117,20 +117,25 @@ export default function App() {
     let cancelled = false;
     loadLibrary().then(async (records) => {
       const restoredDocs: ReaderDocument[] = [];
+      let engineDown = '';
       for (const record of records) {
         try {
           const file = new File([record.bytes], record.fileName, { type: record.type });
           const parsed = await parseDocument(file);
           restoredDocs.push({ ...parsed, id: record.id, name: record.name, favorite: record.favorite, folder: record.folder, bookmarks: record.bookmarks, lastPage: Math.min(Math.max(1, record.lastPage), parsed.pageCount) });
           storedMeta.current.set(record.id, JSON.stringify(metaOf(record, record.order)));
-        } catch {
+        } catch (reason) {
+          // The PDF part of PipReader didn't load (a bad connection): the stored copy stays as it is, never called
+          // locked or offered for removal, and opens after a reload.
+          if (reason instanceof EngineLoadError) { engineDown = reason.message; continue; }
           // Can't reopen without the user (password-protected): keep the stored copy and its state.
           heldRecords.current.push({ ...metaOf(record, record.order), fileName: record.fileName, size: record.bytes.byteLength });
         }
       }
       if (cancelled) return;
       setLocked([...heldRecords.current]);
-      if (heldRecords.current.length) setError(`Kept on this device but locked: ${heldRecords.current.map((r) => r.name).join(', ')}. Open it again with its password to resume where you left off.`);
+      if (engineDown) setError(engineDown);
+      else if (heldRecords.current.length) setError(`Kept on this device but locked: ${heldRecords.current.map((r) => r.name).join(', ')}. Open it again with its password to resume where you left off.`);
       setDocuments((current) => [...restoredDocs, ...current.filter((doc) => !restoredDocs.some((r) => r.id === doc.id))]);
     }).catch(() => { if (!cancelled) warnStorage(); }).finally(() => { if (!cancelled) setRestored(true); });
     return () => { cancelled = true; };
