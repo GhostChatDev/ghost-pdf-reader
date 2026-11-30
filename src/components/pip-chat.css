@@ -345,3 +345,42 @@
     animation: none;
   }
 }
+
+/* Dark mode (PipReader's Dark mode setting): the chat goes dark too, with light outlines and a teal shadow. */
+html[data-theme="dark"] .pip-chat {
+  background: #1B1F1E;
+  color: #F1EDE4;
+}
+
+html[data-theme="dark"] .pip-chat-head {
+  border-color: #3E4644;
+}
+
+html[data-theme="dark"] .pip-chat-head .icon-button {
+  color: #F1EDE4;
+}
+
+html[data-theme="dark"] .pip-chat-doc,
+html[data-theme="dark"] .pip-chat-note,
+html[data-theme="dark"] .chat-bubble.is-typing p {
+  color: #B5B0A6;
+}
+
+html[data-theme="dark"] .chat-bubble {
+  border-color: #D8D4CC;
+  background: #242928;
+  box-shadow: 3px 3px 0 #0E8A7D;
+}
+
+html[data-theme="dark"] .chat-bubble.from-you {
+  background: #2C3231;
+}
+
+html[data-theme="dark"] .source-card {
+  background: #20302D;
+}
+
+html[data-theme="dark"] .pip-chat .ai-help summary,
+html[data-theme="dark"] .chat-sources summary {
+  color: #6FD3C6;
+}
