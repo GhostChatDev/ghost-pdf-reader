@@ -104,6 +104,10 @@ html[data-theme="dark"] .layer-note{background:#3A2422;color:#F6C9C2}
 .layers-toggle{gap:6px}
 .layers-toggle svg:last-child{transition:transform .15s ease}
 .layers-toggle.is-open svg:last-child{transform:rotate(180deg)}
+/* Picture (a photo as a new layer, one tap away): on a phone it sits beside the ink colours, where that row has room, so
+   Draw takes no more of the page than before. */
+.picture-button{gap:6px}
+@media (max-width:760px){.drawing-toolbar>.drawing-range,.drawing-toolbar>.drawing-history,.drawing-toolbar>.picture-button~*{order:1}}
 .export-actions{padding:0 20px}
 .export-buttons{display:flex;flex-direction:row;gap:8px;flex:1 1 100%}
 .export-buttons .button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.2}

@@ -1,6 +1,7 @@
 // Wraps one JPEG image in a minimal one-page PDF, so photos open in the PDF reader
 // (zoom, drawing, export) without any extra library. Runs fully in the browser.
-export const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif'];
+// HEIC (an iPhone's photos) opens where the browser can read it (Safari); elsewhere imageFileToPdf says so plainly.
+export const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif'];
 
 export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array {
   const encoder = new TextEncoder();

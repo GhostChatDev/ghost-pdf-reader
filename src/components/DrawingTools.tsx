@@ -41,6 +41,7 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
   // on a phone and 589 px on a Mac, leaving little page to draw on.
   const [layersOpen, setLayersOpen] = useState(false);
   const [brushesOpen, setBrushesOpen] = useState(false); // PipReader's own brushes (lib/brushes.ts)
+  const [note, setNote] = useState(''); // why Picture couldn't add its picture
   const tools = [{ id: 'select' as const, label: 'Select text', Icon: MousePointer2 }, { id: 'pen' as const, label: 'Pen', Icon: Brush }, { id: 'pencil' as const, label: 'Pencil', Icon: Brush }, { id: 'marker' as const, label: 'Marker', Icon: Highlighter }, { id: 'highlighter' as const, label: 'Highlighter', Icon: Highlighter }, { id: 'note' as const, label: 'Sticky note', Icon: Brush }, { id: 'eraser' as const, label: 'Eraser', Icon: Eraser }];
   return <div className="drawing-toolbar" aria-label="Drawing tools">
     <div className="drawing-tools">{tools.map(({ id, label, Icon }) => <button key={id} className={`icon-button ${tool === id ? 'active' : ''}`} aria-label={label} aria-pressed={tool === id} title={label} onClick={() => onTool(id)}><Icon size={18} /></button>)}<button className={`icon-button brushes-toggle ${isLibraryBrush(tool) ? 'active' : ''}`} aria-label="More brushes" title="More brushes" aria-expanded={brushesOpen} aria-pressed={isLibraryBrush(tool)} onClick={() => setBrushesOpen(!brushesOpen)}><Palette size={18} /></button></div>
@@ -49,9 +50,27 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
     <label className="drawing-range">Size <input aria-label="Brush size" type="range" min="2" max="32" value={size} onChange={(event) => onSize(Number(event.target.value))} /><output>{size}</output></label>
     <label className="drawing-range">Opacity <input aria-label="Brush opacity" type="range" min="10" max="100" value={Math.round(opacity * 100)} onChange={(event) => onOpacity(Number(event.target.value) / 100)} /><output>{Math.round(opacity * 100)}%</output></label>
     <div className="drawing-history"><button className="icon-button" aria-label="Undo drawing" title="Undo" disabled={!canUndo} onClick={onUndo}><Undo2 size={18} /></button><button className="icon-button" aria-label="Redo drawing" title="Redo" disabled={!canRedo} onClick={onRedo}><Redo2 size={18} /></button><button className="icon-button" aria-label="Clear page drawing" title="Clear page drawing" disabled={!hasStrokes} onClick={onClear}><Trash2 size={18} /></button></div>
+    {/* Picture (the owner, 30 Nov 2026: "Input image"): a photo as a new layer, the Layers panel's Photo, one tap away. */}
+    {onAddPhoto && <PhotoButton className="button quiet picture-button" label="Add picture" text="Picture" title="Add a picture to this page (a new layer)" onAddPhoto={onAddPhoto} onNote={setNote} />}
     {layers && onLayers && <button className={`button quiet layers-toggle ${layersOpen ? 'is-open' : ''}`} aria-label="Layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}><Layers3 size={17} />Layers<ChevronDown size={15} aria-hidden="true" /></button>}
+    {note && <p className="layer-note" role="alert">{note}</p>}
     {layers && onLayers && layersOpen && <LayersPanel layers={layers} onLayers={onLayers} onDelete={onDeleteLayer} onAddPhoto={onAddPhoto} />}
   </div>;
+}
+
+// Picks a picture and adds it as a photo layer (App addPhoto); a short message when it can't (onNote, '' when added).
+function PhotoButton({ className, label, text, title, onAddPhoto, onNote }: { className: string; label: string; text: string; title?: string; onAddPhoto: (file: File) => Promise<string>; onNote: (note: string) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
+  async function add(file: File | undefined) {
+    if (!file) return;
+    setAdding(true); onNote('');
+    try { onNote(await onAddPhoto(file)); } finally { setAdding(false); }
+  }
+  return <>
+    <button className={className} aria-label={label} title={title} disabled={adding} onClick={() => picker.current?.click()}><ImagePlus size={16} />{adding ? 'Adding…' : text}</button>
+    <input ref={picker} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void add(file); }} />
+  </>;
 }
 
 // One stroke as SVG, the same rules the exports use (lib/markup.ts): each segment's width from its brush (lib/brushes.ts)
@@ -93,18 +112,11 @@ function LayersPanel({ layers, onLayers, onDelete, onAddPhoto }: { layers: Layer
   const list = [...layers.layers].reverse();
   const background = backgroundOf(layers);
   const urls = usePhotoUrls(photosOf(layers));
-  const picker = useRef<HTMLInputElement>(null);
-  const [adding, setAdding] = useState(false);
   const [note, setNote] = useState('');
   const eye = (id: string, name: string, visible: boolean) => <button className="icon-button" aria-label={`${visible ? 'Hide' : 'Show'} ${name}`} aria-pressed={visible} title={visible ? 'Hide' : 'Show'} onClick={() => onLayers(toggleLayer(layers, id))}>{visible ? <Eye size={16} /> : <EyeOff size={16} />}</button>;
   const opacity = (id: string, name: string, value: number) => <label className="layer-opacity"><span>Opacity</span><input type="range" min="0" max="100" aria-label={`${name} opacity`} value={Math.round(value * 100)} onChange={(event) => onLayers(setOpacity(layers, id, Number(event.target.value) / 100))} /><output>{Math.round(value * 100)}%</output></label>;
   // A colour that can be off (none): the chip turns it on (white, as in Procreate) or off; the swatch picks it.
   const colour = (chip: string, label: string, pick: string, value: string | undefined, set: (color: string | undefined) => void) => <span className="layer-colour"><button className="layer-chip" aria-label={label} aria-pressed={Boolean(value)} onClick={() => set(value ? undefined : '#ffffff')}>{chip}</button>{value && <input type="color" aria-label={pick} value={value} onChange={(event) => set(event.target.value)} />}</span>;
-  async function addPhoto(file: File | undefined) {
-    if (!file || !onAddPhoto) return;
-    setAdding(true); setNote('');
-    try { setNote(await onAddPhoto(file)); } finally { setAdding(false); }
-  }
   return <div className="drawing-layers" aria-label="Layers">
     <ul>{list.map((layer, i) => <li key={layer.id} className={layer.id === layers.active ? 'active' : ''}>
       {eye(layer.id, layer.name, layer.visible)}
@@ -127,8 +139,7 @@ function LayersPanel({ layers, onLayers, onDelete, onAddPhoto }: { layers: Layer
     </li></ul>
     <div className="layer-actions">
       <button className="button quiet add-layer" aria-label="Add layer" onClick={() => onLayers(addLayer(layers))}><Plus size={16} />Layer</button>
-      {onAddPhoto && <button className="button quiet add-layer" aria-label="Add photo" disabled={adding} onClick={() => picker.current?.click()}><ImagePlus size={16} />{adding ? 'Adding…' : 'Photo'}</button>}
-      {onAddPhoto && <input ref={picker} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void addPhoto(file); }} />}
+      {onAddPhoto && <PhotoButton className="button quiet add-layer" label="Add photo" text="Photo" onAddPhoto={onAddPhoto} onNote={setNote} />}
     </div>
     {note && <p className="layer-note" role="alert">{note}</p>}
   </div>;
