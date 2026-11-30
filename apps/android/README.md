@@ -18,10 +18,14 @@ the website, so the app gets it.
   document picker; the reader keeps clear of the status and navigation bars.
 - `PageBridge.kt`: exports ("Save notes", PNG, flattened PDF) are saved in Downloads (never over an existing file), and
   Print opens Android's print screen.
+- `SpeechBridge.kt`, `ReadAloudService.kt`: read aloud with the phone's own voice (contract: `docs/READ-ALOUD.md`). A
+  foreground service reads the page's whole queue by itself, so it goes on with the screen locked or PipReader in the
+  background; its media notification shows the document and its page, with pause, play and a sentence back or on.
+  Android 13+ asks for the notification when reading starts. Back in front, the page hears where the reading is.
 
 ## Checks
-- Unit tests (`./gradlew testDebugUnitTest`): export file names.
-- Debug builds log the page's console as `PipReaderPage`, and accept
+- Unit tests (`./gradlew testDebugUnitTest`): export file names, read aloud's events, page and speed.
+- Debug builds log the page's console as `PipReaderPage` and read aloud's events as `PipReaderSpeech`, and accept
   `adb shell am start -n tech.ghostchat.pipreader/.MainActivity --es testFile <name in the app's files folder>` to open
   a file through the page's own file button. Neither is in a release build.
 
