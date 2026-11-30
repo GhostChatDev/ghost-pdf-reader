@@ -27,6 +27,8 @@ test('reference screens: welcome eyebrow, journey card, page citation links', ()
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   const ask = readFileSync(new URL('../src/components/AskDocumentPanel.tsx', import.meta.url), 'utf8');
   assert.ok(app.includes('Meet Pip, your reading buddy'));
-  assert.ok(app.includes('Continue your reading journey'));
+  // The journey card is its own component since 30 Nov 2026 (the owner's mockups): the home screen shows it.
+  const journey = readFileSync(new URL('../src/components/ContinueReading.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('<ContinueReading ') && journey.includes('Continue your reading journey'));
   assert.ok(ask.includes('Tap to view'));
 });

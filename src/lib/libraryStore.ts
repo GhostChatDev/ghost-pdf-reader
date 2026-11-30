@@ -9,6 +9,7 @@ export type StoredMeta = {
   folder: string;
   bookmarks: number[];
   lastPage: number;
+  openedAt?: number;
   order: number;
 };
 

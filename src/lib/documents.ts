@@ -33,6 +33,7 @@ export type ReaderDocument = {
   folder?: string;
   bookmarks?: number[];
   lastPage?: number;
+  openedAt?: number; // when it was last opened (the home screen and the library say "2 hours ago")
 };
 import { extensions, fileProblem } from './search';
 import { imageExtensions, imageFileToPdf } from './image-pdf';
