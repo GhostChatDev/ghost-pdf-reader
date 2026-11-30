@@ -4,6 +4,7 @@ import type { Stroke } from './DrawingTools';
 import { safeName } from '../lib/export';
 import { rasterizePage } from '../lib/markup';
 import { loadDrawings } from '../lib/storage';
+import { loadLayers, shownInOrder } from '../lib/layers';
 
 // Export every page of the PDF as a flattened copy with all annotations baked in,
 // or export just the current page as a PNG. All rendering happens in the browser;
@@ -43,7 +44,7 @@ export default function ExportMarkedPage({ document, page, rotation, strokes }: 
       const pages: { width: number; height: number; jpegBytes: Uint8Array }[] = [];
       for (let p = 1; p <= document.pageCount; p++) {
         const pdfPage = await document.pdf.getPage(p);
-        const pageStrokes = p === page ? strokes : (allDrawings[`${document.id}:${p}`] ?? []);
+        const pageStrokes = p === page ? strokes : shownInOrder(allDrawings[`${document.id}:${p}`] ?? [], loadLayers(`${document.id}:${p}`)); // hidden layers aren't exported
         const canvas = await rasterizePage(pdfPage, rotation, pageStrokes);
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
         if (!blob) throw new Error(`Page ${p} could not be rasterized.`);

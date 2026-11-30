@@ -23,3 +23,4 @@ jobs:
           node tests/browser/library-persistence.mjs
           node tests/browser/phone-width.mjs
           node tests/browser/fit-the-file.mjs
+          node tests/browser/layers.mjs
