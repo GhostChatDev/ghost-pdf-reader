@@ -1,0 +1,90 @@
+/* The read-aloud bar: floats at the bottom, above the page, on every screen size. */
+.read-aloud {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(760px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-raised, var(--surface));
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  animation: read-aloud-in 0.25s ease-out;
+}
+
+.read-aloud-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.read-aloud-play {
+  background: var(--aqua);
+  color: var(--paper);
+}
+
+.read-aloud-speed select {
+  min-height: 36px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.read-aloud-now {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.read-aloud-page {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Phones: controls on one row, the sentence under them. */
+@media (max-width: 560px) {
+  .read-aloud {
+    flex-wrap: wrap;
+  }
+
+  .read-aloud-now {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .read-aloud > .icon-button:last-child {
+    margin-left: auto;
+  }
+}
+
+@keyframes read-aloud-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .read-aloud {
+    animation: none;
+  }
+}
