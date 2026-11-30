@@ -87,6 +87,12 @@ export type DrawingEngineState = {
   pinchState: { dist: number; midX: number; midY: number } | null;
   isGesture: boolean;
   strokeTool: DrawingTool | null; // this stroke's tool: the eraser while the pen's side button is held
+  // Two fingers draw (Settings, "two fingers move the page" off): each extra finger's own line or rubbing, and what
+  // fingers already lifted left, kept until the last finger lifts (a two-finger tap then undoes instead).
+  extra: Map<number, { draft: Stroke | null; erased: Set<string>; tool: DrawingTool }>;
+  pending: { drafts: Stroke[]; erased: Set<string> } | null;
+  firstTouchAt: number;
+  tap: { at: number; moved: boolean; most: number; starts: Map<number, { clientX: number; clientY: number }> } | null;
 };
 
 // A pen (S Pen, Apple Pencil) has touched the page this visit: from then on a finger never draws, it moves the page
@@ -107,7 +113,20 @@ export function createDrawingEngineState(): DrawingEngineState {
     touchPoints: new Map(),
     pinchState: null,
     isGesture: false,
+    extra: new Map(),
+    pending: null,
+    firstTouchAt: 0,
+    tap: null,
   };
+}
+
+// What to show while fingers are still down: the lines being drawn and what is being rubbed out (DrawingLayer).
+export function liveMarks(state: DrawingEngineState): { drafts: Stroke[]; erased: Set<string> } {
+  const drafts: Stroke[] = [...(state.pending?.drafts ?? [])];
+  const erased = new Set([...state.erased, ...(state.pending?.erased ?? [])]);
+  if (state.draft) drafts.push(state.draft);
+  for (const one of state.extra.values()) { if (one.draft) drafts.push(one.draft); one.erased.forEach((id) => erased.add(id)); }
+  return { drafts, erased };
 }
 
 export function normalizePointerType(raw: string, pressure: number): PointerDevice {
@@ -140,7 +159,18 @@ export type DrawingEngineConfig = {
   onPinchZoom?: (scaleRatio: number) => void;
   onTwoFingerPan?: (dx: number, dy: number) => void;
   promptNote?: () => string | null;
+  onUndo?: () => void; // a two-finger tap
+  // Settings (lib/settings.ts). Left out: on, as PipReader always worked.
+  fingerDraws?: boolean; penOnlyAfterPen?: boolean; twoFingerMove?: boolean; twoFingerUndo?: boolean; pressure?: boolean; sideButtonErases?: boolean;
 };
+
+// A finger moves the page instead of drawing: "Draw with a finger" is off, or a pen has touched (and that setting is on).
+const fingerMoves = (cfg: DrawingEngineConfig) => cfg.fingerDraws === false || (penMemory.seen && cfg.penOnlyAfterPen !== false);
+// Two fingers each draw their own line ("Two fingers move and zoom the page" off), when fingers draw at all.
+const twoDraw = (cfg: DrawingEngineConfig) => cfg.twoFingerMove === false && !fingerMoves(cfg);
+const TAP_MS = 300; // two fingers down and up within this, both still: a tap
+const TAP_TOGETHER_MS = 200; // and the second came down this soon after the first
+const TAP_SLOP = 10;
 
 function getTwoTouches(touchPoints: Map<number, { clientX: number; clientY: number }>) {
   const pts = Array.from(touchPoints.values());
@@ -153,11 +183,11 @@ function getTwoTouches(touchPoints: Map<number, { clientX: number; clientY: numb
   };
 }
 
-function toStrokePoint(ev: DrawingPointerEventInput, pType: PointerDevice, width: number, height: number): StrokePoint {
+function toStrokePoint(ev: DrawingPointerEventInput, pType: PointerDevice, width: number, height: number, usePressure = true): StrokePoint {
   const box = ev.box ?? { left: 0, top: 0, width, height };
   const safeW = box.width || width || 1;
   const safeH = box.height || height || 1;
-  const pressure = pType === 'pen' ? (ev.pressure > 0 ? ev.pressure : 0.5) : 0.5;
+  const pressure = pType === 'pen' && usePressure ? (ev.pressure > 0 ? ev.pressure : 0.5) : 0.5;
   return {
     x: (ev.clientX - box.left) * width / safeW,
     y: (ev.clientY - box.top) * height / safeH,
@@ -177,6 +207,11 @@ function cancelActiveStroke(state: DrawingEngineState) {
   state.draft = null;
   state.erased = new Set();
   state.strokeTool = null;
+}
+
+function newDraft(tool: DrawingTool, p: StrokePoint, pType: PointerDevice, cfg: DrawingEngineConfig): Stroke {
+  const baseSize = tool === 'pencil' ? Math.max(2, cfg.size * 0.6) : tool === 'marker' ? cfg.size * 1.5 : cfg.size;
+  return { id: crypto.randomUUID(), tool: tool as Stroke['tool'], color: cfg.color, size: baseSize, opacity: tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType };
 }
 
 export function handleDrawingPointerDown(
@@ -202,6 +237,19 @@ export function handleDrawingPointerDown(
       return { prevented: true, captured: false };
     }
     state.touchPoints.set(ev.pointerId, { clientX: ev.clientX, clientY: ev.clientY });
+    if (state.touchPoints.size === 1) { state.firstTouchAt = now; state.tap = null; }
+    if (state.touchPoints.size === 2 && now - state.firstTouchAt <= TAP_TOGETHER_MS) state.tap = { at: now, moved: false, most: 2, starts: new Map(state.touchPoints) };
+    if (state.tap) state.tap.most = Math.max(state.tap.most, state.touchPoints.size);
+    if (state.touchPoints.size >= 2 && twoDraw(cfg)) {
+      // This finger draws (or rubs out) on its own; the first finger keeps its line.
+      state.pending ??= { drafts: [], erased: new Set() };
+      const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
+      const tool = cfg.tool === 'note' ? 'pen' : cfg.tool;
+      state.extra.set(ev.pointerId, tool === 'eraser'
+        ? { tool, draft: null, erased: new Set(cfg.strokes.filter((s) => nearStroke(p, s)).map((s) => s.id)) }
+        : { tool, erased: new Set(), draft: newDraft(tool, p, pType, cfg) });
+      return { prevented: true, captured: true };
+    }
     if (state.touchPoints.size >= 2) {
       state.isGesture = true;
       cancelActiveStroke(state);
@@ -209,13 +257,13 @@ export function handleDrawingPointerDown(
       return { prevented: true, captured: true };
     }
     if (state.isGesture) return { prevented: false, captured: false };
-    if (penMemory.seen) return { prevented: true, captured: true }; // a finger moves the page (handleDrawingPointerMove)
+    if (fingerMoves(cfg)) return { prevented: true, captured: true }; // a finger moves the page (handleDrawingPointerMove)
   }
-  const tool: DrawingTool = pType === 'pen' && erasing(ev.buttons) ? 'eraser' : cfg.tool;
+  const tool: DrawingTool = pType === 'pen' && cfg.sideButtonErases !== false && erasing(ev.buttons) ? 'eraser' : cfg.tool;
   state.strokeTool = tool;
   state.drawing = true;
   state.activePointerId = ev.pointerId;
-  const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
+  const p = toStrokePoint(ev, pType, cfg.width, cfg.height, cfg.pressure !== false);
   if (tool === 'eraser') {
     state.erased = new Set(cfg.strokes.filter((s) => nearStroke(p, s)).map((s) => s.id));
   } else if (tool === 'note') {
@@ -226,8 +274,7 @@ export function handleDrawingPointerDown(
       cfg.onChange([...cfg.strokes, { id: crypto.randomUUID(), tool: 'note', color: cfg.color, size: cfg.size, opacity: cfg.opacity, points: [p], noteText: text.trim(), pointerType: pType }]);
     }
   } else {
-    const baseSize = tool === 'pencil' ? Math.max(2, cfg.size * 0.6) : tool === 'marker' ? cfg.size * 1.5 : cfg.size;
-    state.draft = { id: crypto.randomUUID(), tool: tool as Stroke['tool'], color: cfg.color, size: baseSize, opacity: tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType };
+    state.draft = newDraft(tool, p, pType, cfg);
   }
   return { prevented: true, captured: true };
 }
@@ -248,11 +295,20 @@ export function handleDrawingPointerMove(
     if (before) {
       state.touchPoints.set(ev.pointerId, { clientX: ev.clientX, clientY: ev.clientY });
     }
-    // Since a pen touched the page, one finger moves it (the drawing layer scrolls by `scroll`).
-    if (penMemory.seen && before && state.touchPoints.size === 1 && !state.isGesture) {
+    const start = state.tap?.starts.get(ev.pointerId);
+    if (state.tap && start && Math.hypot(ev.clientX - start.clientX, ev.clientY - start.clientY) > TAP_SLOP) state.tap.moved = true;
+    const one = state.extra.get(ev.pointerId); // a second finger drawing its own line (two fingers draw)
+    if (one) {
+      const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
+      if (one.tool === 'eraser') cfg.strokes.forEach((s) => { if (nearStroke(p, s)) one.erased.add(s.id); });
+      else if (one.draft) one.draft = { ...one.draft, points: [...one.draft.points, p] };
+      return { prevented: true };
+    }
+    // A finger that doesn't draw (since a pen touched, or "Draw with a finger" off) moves the page by `scroll`.
+    if (fingerMoves(cfg) && before && state.touchPoints.size === 1 && !state.isGesture) {
       return { prevented: true, scroll: { dx: ev.clientX - before.clientX, dy: ev.clientY - before.clientY } };
     }
-    if (state.touchPoints.size >= 2) {
+    if (state.touchPoints.size >= 2 && !twoDraw(cfg)) {
       if (state.drawing) cancelActiveStroke(state);
       state.isGesture = true;
       const nextPinch = getTwoTouches(state.touchPoints);
@@ -282,7 +338,7 @@ export function handleDrawingPointerMove(
     if (state.isGesture) return { prevented: false };
   }
   if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return { prevented: false };
-  const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
+  const p = toStrokePoint(ev, pType, cfg.width, cfg.height, cfg.pressure !== false);
   if ((state.strokeTool ?? cfg.tool) === 'eraser') {
     const hits = cfg.strokes.filter((s) => !state.erased.has(s.id) && nearStroke(p, s)).map((s) => s.id);
     if (hits.length) state.erased = new Set([...state.erased, ...hits]);
@@ -305,6 +361,38 @@ export function handleDrawingPointerUp(
   } else if (pType === 'touch') {
     state.touchPoints.delete(ev.pointerId);
     if (state.touchPoints.size < 2) state.pinchState = null;
+    const one = state.extra.get(ev.pointerId);
+    if (one) {
+      state.extra.delete(ev.pointerId);
+      if (one.draft) state.pending?.drafts.push(one.draft);
+      one.erased.forEach((id) => state.pending?.erased.add(id));
+    } else if (state.pending && state.drawing && ev.pointerId === state.activePointerId) {
+      // The first finger lifted while another still draws: kept with the rest until the last finger lifts.
+      if (state.draft) state.pending.drafts.push(state.draft);
+      state.erased.forEach((id) => state.pending?.erased.add(id));
+      cancelActiveStroke(state);
+    }
+    if (state.touchPoints.size === 0) {
+      const tap = state.tap;
+      const held = state.pending;
+      state.tap = null;
+      state.pending = null;
+      // Two fingers tapped (down together, up quickly, still): undo, like Procreate. Nothing they touched is kept.
+      if (tap && !tap.moved && tap.most === 2 && now - tap.at <= TAP_MS && cfg.twoFingerUndo !== false) {
+        cancelActiveStroke(state);
+        state.extra.clear();
+        state.isGesture = false;
+        cfg.onUndo?.();
+        return;
+      }
+      if (held) {
+        const kept = cfg.strokes.filter((s) => !held.erased.has(s.id));
+        const drawn = held.drafts.filter((d) => d.points.length > 1);
+        if (drawn.length || kept.length !== cfg.strokes.length) cfg.onChange([...kept, ...drawn]);
+        return;
+      }
+    }
+    if (one) return;
     if (state.isGesture) {
       if (state.touchPoints.size === 0) state.isGesture = false;
       cancelActiveStroke(state);

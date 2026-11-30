@@ -19,7 +19,9 @@ export const scrollPageBy = (from: Element, dx: number, dy: number) => {
 };
 
 type Live = { startDist: number; startMid: Point; mid: Point; scale: number; at: number; fraction: Point; byWheel: boolean };
-type Opts = { zoom: number; size: { width: number; height: number }; onZoom: (zoom: number) => void; onFit: () => void; whole?: boolean };
+// Settings (lib/settings.ts): pinchZoom off, nothing zooms by pinching (the + and − buttons still do); twoFingerMove off,
+// two fingers leave the page alone while a drawing tool is picked, so they can draw instead.
+type Opts = { zoom: number; size: { width: number; height: number }; onZoom: (zoom: number) => void; onFit: () => void; whole?: boolean; pinchZoom?: boolean; twoFingerMove?: boolean; drawing?: boolean };
 
 // Procreate-style zoom on one page (lib/pinch.ts has the numbers). Two fingers, a trackpad pinch (ctrl + wheel) or
 // Safari's gesture events scale the page, its text and its drawing live, as one picture, around the fingers and moving
@@ -87,6 +89,8 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
       const p = two(e);
       if (!p) return;
       e.preventDefault(); // no browser zoom of the whole app, no text selection
+      const { pinchZoom = true, twoFingerMove = true, drawing = false } = o.current;
+      if (!pinchZoom || (drawing && !twoFingerMove)) return;
       begin(midpoint(p[0], p[1]), Math.max(1, distance(p[0], p[1])), false);
     };
     const touchMove = (e: TouchEvent) => {
@@ -100,7 +104,7 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault(); // the page zooms, not the browser
       e.stopPropagation();
-      if (gestures) return;
+      if (gestures || o.current.pinchZoom === false) return;
       const at = { x: e.clientX, y: e.clientY };
       if (!live) begin(at, 1, true);
       if (live) show(live.scale * wheelScale(e.deltaY), live.startMid);
@@ -108,7 +112,7 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
       wheelTimer = window.setTimeout(end, 180);
     };
     type Gesture = Event & { scale: number; clientX: number; clientY: number };
-    const gestureStart = (e: Event) => { gestures = true; e.preventDefault(); const g = e as Gesture; begin({ x: g.clientX, y: g.clientY }, 1, false); };
+    const gestureStart = (e: Event) => { gestures = true; e.preventDefault(); if (o.current.pinchZoom === false) return; const g = e as Gesture; begin({ x: g.clientX, y: g.clientY }, 1, false); };
     const gestureChange = (e: Event) => { e.preventDefault(); if (live) show((e as Gesture).scale, live.startMid); };
     const gestureEnd = (e: Event) => { e.preventDefault(); end(); };
 
