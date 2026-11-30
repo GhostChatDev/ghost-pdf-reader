@@ -54,7 +54,8 @@ export default function App() {
   // The library like Claude's chat list (the owner, 30 Nov 2026): ☰ opens it as a drawer on a phone; where it fits beside
   // the page (an iPad, also in portrait, and a Mac) ☰ folds the sidebar away and back, remembered on the device.
   const [libraryHidden, setLibraryHidden] = useState(() => { try { return localStorage.getItem('pipreader.libraryHidden') === '1'; } catch { return false; } });
-  const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches;
+  // A phone on its side (wide but short) keeps the drawer: the page needs the width there (reader-chrome.css).
+  const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 761px) and (min-height: 501px)').matches;
   const toggleLibrary = () => {
     if (!wide()) { setLibraryOpen((open) => !open); return; }
     setLibraryHidden((hidden) => { try { localStorage.setItem('pipreader.libraryHidden', hidden ? '0' : '1'); } catch { /* storage off: for now */ } return !hidden; });
