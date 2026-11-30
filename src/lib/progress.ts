@@ -24,3 +24,8 @@ export function recentFirst<T extends { openedAt?: number }>(docs: readonly T[])
   const opened = docs.filter((d) => d.openedAt).sort((a, b) => (b.openedAt ?? 0) - (a.openedAt ?? 0));
   return [...opened, ...docs.filter((d) => !d.openedAt)];
 }
+
+// A text file (TXT, MD, DOCX) is one "page": it has no page progress to show (it would always read "Finished").
+export function progressFor(doc: { kind: string; lastPage?: number; pageCount: number }) {
+  return doc.kind === 'pdf' ? readingProgress(doc.lastPage, doc.pageCount) : null;
+}

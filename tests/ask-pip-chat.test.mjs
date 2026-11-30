@@ -15,3 +15,11 @@ test('a page the answer names that Pip never read is left out; no page named: th
   assert.deepEqual(citedPages('As on page 99, and page 2.', [1, 2, 3]), [2]);
   assert.deepEqual(citedPages('A short answer with no page.', [3, 1]), [3, 1]);
 });
+
+test('the free wording is the same everywhere: 20 free messages a day, shared with Ghost Chat', async () => {
+  const { readFileSync } = await import('node:fs');
+  const panel = readFileSync('src/components/AskDocumentPanel.tsx', 'utf8');
+  assert.match(panel, /20 free messages a day<\/b>, shared with Ghost Chat/);
+  assert.match(panel, /free message\$\{meta\.freeLeft === 1 \? '' : 's'\} left today/);
+  assert.doesNotMatch(panel, /free light questions|free question/, 'no old wording');
+});
