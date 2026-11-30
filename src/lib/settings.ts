@@ -34,7 +34,7 @@ export const SETTING_GROUPS: readonly { title: string; rows: readonly SettingRow
     { key: 'pinchZoom', label: 'Pinch to zoom files', hint: 'Two fingers or a trackpad pinch zoom the page. Off: use the + and − buttons.' },
     { key: 'fitOnOpen', label: 'Fit each file to the screen', hint: 'Files open sized to fit. Off: they open at 100%.' },
     { key: 'editTools', label: 'Editing tools', hint: 'Draw on pages, Design page and saving a marked page. Off: a reader only.' },
-    { key: 'layers', label: 'Layers', hint: 'Show layers in the drawing tools: draw on one, hide, reorder.' },
+    { key: 'layers', label: 'Layers', hint: 'Show layers in the drawing tools: draw on one, hide, reorder, add a photo or a background colour.' },
   ] },
   { title: 'Reading', rows: [
     { key: 'pageTone', label: 'Page colour', hint: 'White, warm sepia, or a dark page for night reading.' },

@@ -4,13 +4,13 @@ import type { Stroke } from './DrawingTools';
 import { safeName } from '../lib/export';
 import { rasterizePage } from '../lib/markup';
 import { loadDrawings } from '../lib/storage';
-import { loadLayers, shownInOrder } from '../lib/layers';
+import { loadLayers, type Layers } from '../lib/layers';
 
 // Export every page of the PDF as a flattened copy with all annotations baked in,
 // or export just the current page as a PNG. All rendering happens in the browser;
 // the original PDF is never modified.
-export default function ExportMarkedPage({ document, page, rotation, strokes }: {
-  document: ReaderDocument; page: number; rotation: number; strokes: Stroke[];
+export default function ExportMarkedPage({ document, page, rotation, strokes, layers }: {
+  document: ReaderDocument; page: number; rotation: number; strokes: Stroke[]; layers: Layers; // the page's layers: what's hidden isn't exported
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,7 +20,7 @@ export default function ExportMarkedPage({ document, page, rotation, strokes }: 
     setBusy(true); setError('');
     try {
       const pdfPage = await document.pdf.getPage(page);
-      const canvas = await rasterizePage(pdfPage, rotation, strokes);
+      const canvas = await rasterizePage(pdfPage, rotation, strokes, layers);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('The image could not be created.');
       const url = URL.createObjectURL(blob);
@@ -44,8 +44,8 @@ export default function ExportMarkedPage({ document, page, rotation, strokes }: 
       const pages: { width: number; height: number; jpegBytes: Uint8Array }[] = [];
       for (let p = 1; p <= document.pageCount; p++) {
         const pdfPage = await document.pdf.getPage(p);
-        const pageStrokes = p === page ? strokes : shownInOrder(allDrawings[`${document.id}:${p}`] ?? [], loadLayers(`${document.id}:${p}`)); // hidden layers aren't exported
-        const canvas = await rasterizePage(pdfPage, rotation, pageStrokes);
+        const key = `${document.id}:${p}`;
+        const canvas = await rasterizePage(pdfPage, rotation, p === page ? strokes : allDrawings[key] ?? [], p === page ? layers : loadLayers(key));
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
         if (!blob) throw new Error(`Page ${p} could not be rasterized.`);
         pages.push({ width: canvas.width, height: canvas.height, jpegBytes: new Uint8Array(await blob.arrayBuffer()) });
@@ -64,12 +64,12 @@ export default function ExportMarkedPage({ document, page, rotation, strokes }: 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div className="export-buttons">
       <button className="button quiet" type="button" onClick={() => void downloadPng()} disabled={busy || !document.pdf}>
-        {busy ? 'Preparing…' : 'Export current page as PNG'}
+        {busy ? 'Preparing…' : 'Save page as PNG'}
       </button>
       <button className="button quiet" type="button" onClick={() => void downloadFlattenedPdf()} disabled={busy || !document.pdf}>
-        {busy ? 'Preparing…' : 'Export flattened PDF (all pages, annotations baked in)'}
+        {busy ? 'Preparing…' : 'Save PDF with drawings'}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>
