@@ -19,19 +19,21 @@ test('service worker caches app shell and uses network-first for navigation', ()
   assert.ok(sw.includes("navigate"), 'sw handles navigation requests');
 });
 
-test('AI setup guide is present in AskDocumentPanel', () => {
+// The owner, 29 Nov 2026: PipReader is Ghost Chat's product, no "bring your own key". The AI panel says what Pip's AI can
+// do and how to use it, and never asks a reader to set up an API key (the developer guide was shown to everyone).
+test('the AI panel says what Pip’s AI can do and how to use it, and never asks for an API key', () => {
   const panel = fs.readFileSync('src/components/AskDocumentPanel.tsx', 'utf8');
-  assert.ok(panel.includes('AI and app installation guide'), 'guide summary present');
-  assert.ok(panel.includes('openrouter.ai'), 'mentions OpenRouter');
-  assert.ok(panel.includes('OPENROUTER_API_KEY'), 'mentions the env var');
-  assert.ok(panel.includes('never sent to the browser'), 'key safety note');
+  assert.ok(panel.includes('What Pip’s AI can do'), 'what it can do');
+  assert.ok(panel.includes('How to use it'), 'how to use it');
+  for (const dev of ['installation guide', 'OPENROUTER_API_KEY', 'openrouter.ai', 'server configuration']) assert.ok(!panel.includes(dev), `no developer setup: ${dev}`);
 });
 
 test('PWA install instructions are in App privacy dialog', () => {
   const app = fs.readFileSync('src/App.tsx', 'utf8');
   assert.ok(app.includes('Install as an app (PWA)'), 'PWA section heading');
   assert.ok(app.includes('Add to Home Screen'), 'iOS instructions');
-  assert.ok(app.includes('Connect AI (operator setup)'), 'AI setup section');
+  assert.ok(!app.includes('operator setup') && !app.includes('OPENROUTER_API_KEY'), 'no operator setup shown to readers');
+  assert.ok(app.includes('<h3>Ask AI</h3>'), 'what Ask AI is, in plain words');
 });
 
 test('index.html links manifest and registers service worker', () => {

@@ -66,3 +66,15 @@
 .drawing-layers .layer-name{flex:1;min-height:32px;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0 6px}
 .drawing-layers li.active .layer-name{font-weight:700}
 .drawing-layers .add-layer{display:inline-flex;align-items:center;gap:4px}
+/* Pip never covers the heading: on a short window the hero's column squashed Pip's box to 0 px and he spilled over the
+   text (the owner's screenshot, 29 Nov 2026). Nothing in the hero shrinks; the page scrolls instead. */
+.reader-area .welcome>*{flex-shrink:0}
+/* The focus-music panel opens from its button in the left sidebar: pinned to the button's left, it stays on the screen
+   (pinned right, it hung 39 px off the left). Phones keep their own placement (theme.css). */
+@media(min-width:681px){.lofi-panel{left:0;right:auto}}
+/* Full screen: only the document is left, with a small bar for the page and the way out. */
+.is-fullscreen .topbar,.is-fullscreen .library,.is-fullscreen .library-toggle,.is-fullscreen .scrim,.is-fullscreen .document-toolbar,.is-fullscreen .page-toolbar,.is-fullscreen .drawing-toolbar,.is-fullscreen .export-actions{display:none!important}
+.is-fullscreen .workspace{grid-template-columns:minmax(0,1fr);min-height:100dvh}
+.is-fullscreen .pdf-stage{margin:0 auto 16px}
+.fullscreen-bar{position:fixed;right:14px;bottom:14px;z-index:70;display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 8px 24px #0002;opacity:.92}
+.fullscreen-bar:hover{opacity:1}
