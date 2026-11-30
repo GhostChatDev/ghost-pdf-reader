@@ -282,6 +282,29 @@
   background: var(--aqua-light);
 }
 
+/* Home and the library's own ☰ on one row: Home on the left, ☰ at the top right. */
+.library-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.library-top .library-home {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.library-hide {
+  flex: none;
+  border-radius: 12px;
+}
+
+.library-hide:hover {
+  background: var(--aqua-light);
+}
+
 @keyframes library-in {
   from {
     opacity: 0.6;
@@ -289,7 +312,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .app-shell .library.is-open {
     position: fixed;
     inset: 0 auto 0 0;
@@ -316,12 +339,15 @@
   order: -1;
 }
 
-@media (min-width: 901px) {
+/* Where the library fits beside the page (an iPad in portrait too, 761 px and up), ☰ folds it away and back. One ☰
+   at a time, like Claude: while the library shows, its own (top right of the library); once folded, the bar's. */
+@media (min-width: 761px) {
   .app-shell .library-toggle {
     display: inline-grid;
   }
 
-  .app-shell .reader-menu {
+  .app-shell:not(.library-folded) .topbar .library-toggle,
+  .app-shell:not(.library-folded) .reader-menu {
     display: none;
   }
 
@@ -337,5 +363,27 @@
 @media (prefers-reduced-motion: reduce) {
   .app-shell .library.is-open {
     animation: none;
+  }
+}
+
+@media (min-width: 901px) {
+  .app-shell .reader-menu {
+    display: none;
+  }
+}
+
+/* An iPad in portrait shows the phone's dock with the library open beside the page: the dock stays beside it, so it
+   never covers the library's last links. */
+@media (min-width: 761px) and (max-width: 899px) {
+  .app-shell .workspace:not(.library-hidden) .reader-dock {
+    left: calc(var(--sidebar) + 12px);
+  }
+}
+
+/* A phone's home screen: the search button does nothing until a file is open, and it pushed "Open PDF" onto a second
+   row. Without it the top bar is one row: ☰, the logo, Open PDF. */
+@media (max-width: 680px) {
+  .app-shell .topbar .search-toggle:disabled {
+    display: none;
   }
 }
