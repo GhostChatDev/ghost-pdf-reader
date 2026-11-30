@@ -10,7 +10,7 @@ typealias PlatformViewRepresentable = NSViewRepresentable
 
 // The reader: PipReader's own website, served from inside the app (WebAssets.swift). What a web view doesn't do by
 // itself is done here: links to other sites (Ghost Chat for Ask AI) open in the browser, exports are saved as files,
-// Print prints, and on the Mac the file button shows an Open panel.
+// Print prints, read aloud uses the app's own voice (SpeechBridge), and on the Mac the file button shows an Open panel.
 struct ReaderView: PlatformViewRepresentable {
     func makeCoordinator() -> ReaderCoordinator { ReaderCoordinator() }
 
@@ -30,6 +30,9 @@ struct ReaderView: PlatformViewRepresentable {
         let printBridge = WKUserScript(source: "window.print = function () { window.webkit.messageHandlers.print.postMessage(null); };", injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(printBridge)
         config.userContentController.add(coordinator, name: "print")
+        // Read aloud: the app's own voice (SpeechBridge), which keeps reading with the screen locked.
+        config.userContentController.addUserScript(WKUserScript(source: SpeechBridge.pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(coordinator.speech, name: "speech")
         #if DEBUG
         // Development: the page's errors in the system log ("PipReader page:"), to see what a blank screen hides.
         let logBridge = WKUserScript(source: "(function(){var s=function(m){try{window.webkit.messageHandlers.log.postMessage(String(m))}catch(e){}};window.addEventListener('error',function(e){var t=e.target;s(t&&t!==window&&t.src?('failed to load '+t.src):('error: '+e.message+' at '+e.filename+':'+e.lineno))},true);window.addEventListener('unhandledrejection',function(e){s('rejection: '+(e.reason&&e.reason.message||e.reason))});var ce=console.error;console.error=function(){s('console.error: '+Array.prototype.join.call(arguments,' '));ce.apply(console,arguments)};document.addEventListener('DOMContentLoaded',function(){s('loaded '+location.href)});})();", injectionTime: .atDocumentStart, forMainFrameOnly: true)
@@ -45,6 +48,7 @@ struct ReaderView: PlatformViewRepresentable {
         view.navigationDelegate = coordinator
         view.uiDelegate = coordinator
         coordinator.webView = view
+        coordinator.speech.webView = view
         #if DEBUG
         if #available(iOS 16.4, macOS 13.3, *) { view.isInspectable = true }
         #endif
@@ -62,7 +66,11 @@ struct ReaderView: PlatformViewRepresentable {
 
 final class ReaderCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     weak var webView: WKWebView?
+    let speech = SpeechBridge()
     private var saving: [ObjectIdentifier: URL] = [:]
+
+    // A new page in the web view: the page that asked for a reading is gone, so the voice stops.
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { speech.stop() }
 
     #if DEBUG
     // Development only: `-PipReaderTestFile <path in the app's folder>` hands that file to PipReader's own file button,
