@@ -1,6 +1,18 @@
 # PipReader
 
-A private, local-first React 19 + TypeScript + Vite document reader for PDF, TXT, Markdown (MD), DOCX, CSV, XLSX and any other text-based file. Files stay in the current browser tab; refresh clears the library and page drawings. PDF pen/highlighter/eraser strokes support colours, size, opacity, pressure (where available), undo and redo.
+A private document reader with Pip, your reading buddy. Open PDF, TXT, Markdown (MD), DOCX, CSV, XLSX and any other text-based file. Your files stay on your device, and your library survives a refresh and closing the app.
+
+## What you can do
+
+- **Draw on any page** with layers, and PipReader's own brushes: fountain pen, calligraphy, watercolour, crayon, airbrush and monoline.
+- **Tuned for S Pen and Apple Pencil:** pressure, tilt shading, a hover ring that shows where the pen will draw, the side-button eraser and palm rejection.
+- **Held either way:** phones and iPads work upright or sideways.
+- **☰ folds the library away** to give the page room, and brings it back.
+- **Your files:** **Delete** (it asks first; the file's drawings, layers and photos go too), **Save a copy**, **Share** (on devices that share files) and **Picture** (add a photo to the page from the drawing tools).
+- **Focus music:** lofi moods to read or draw to, now with four upbeat ones: Sunny, Create, Glow and Lift.
+- **Read aloud** from the page you're on, and **Ask Pip** about your document with a Ghost Chat account.
+
+S Pen and Galaxy are trademarks of Samsung Electronics. Apple Pencil and iPad are trademarks of Apple Inc. PipReader is not made or endorsed by Samsung or Apple.
 
 ## Run
 
@@ -8,7 +20,7 @@ Requires Node 22+. Run `npm install`, then `npm run dev`. Check a production bui
 
 ## Install on a device
 
-Deploy the `dist` directory after `npm run build` to an HTTPS static host for reader-only use, or use the Node server described below to enable optional AI. The app includes a web manifest, icon and service worker. On Android/desktop use the browser's **Install app** menu item; on iPhone/iPad use **Share → Add to Home Screen**. After the first complete load, the shell and loaded PDF worker are cached for offline use. Imported documents and drawings are deliberately not persisted. Installation requires a supported browser and HTTPS; iOS does not offer the same install prompt as Chromium.
+Deploy the `dist` directory after `npm run build` to an HTTPS static host for reader-only use, or use the Node server described below to enable optional AI. The app includes a web manifest, icon and service worker. On Android/desktop use the browser's **Install app** menu item; on iPhone/iPad use **Share → Add to Home Screen**. After the first complete load, the shell and loaded PDF worker are cached for offline use. Your library and drawings are kept in this browser's storage on this device; nothing is uploaded. Installation requires a supported browser and HTTPS; iOS does not offer the same install prompt as Chromium.
 
 ## Notes and privacy
 
