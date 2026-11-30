@@ -4,11 +4,18 @@ import { documentKey } from './storage';
 
 // The PDF engine (pdf.js, about 400 kB of script) loads with the first PDF, not with the app: the home screen, pictures
 // and text files start faster on a slow phone. Once loaded it stays (and the offline cache keeps a copy).
+// When that download fails, the browser keeps the failure until the page reloads: say so plainly.
+export class EngineLoadError extends Error {
+  constructor() { super('The PDF part of PipReader didn’t load. Check your connection, then reload the page. Your files are safe on this device.'); }
+}
 let engine: Promise<typeof import('pdfjs-dist')> | null = null;
 function pdfEngine() {
   engine ??= import('pdfjs-dist').then((pdfjs) => {
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
     return pdfjs;
+  }, () => {
+    engine = null; // tried again with the next PDF (a browser may still need a reload for it to work)
+    throw new EngineLoadError();
   });
   return engine;
 }

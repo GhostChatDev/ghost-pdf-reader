@@ -36,6 +36,23 @@ try {
   const drawn = await page.locator('.continuous-scroll .pdf-stage canvas').count();
   if (drawn > 12) failures.push(`the continuous view drew ${drawn} of 40 pages at once (only the pages near the screen should be drawn)`);
   if (drawn < 1) failures.push('the continuous view drew no page');
+  // Review, 30 Nov 2026: the page just below the visible ones is drawn before you reach it (the margin is measured in
+  // the reader's own scroll box), and page 1 coming back on screen doesn't snap the zoom back to fit.
+  const below = await page.evaluate(() => {
+    const box = document.querySelector('.continuous-scroll').getBoundingClientRect();
+    const firstHidden = [...document.querySelectorAll('.continuous-scroll [data-page]')].find((el) => el.getBoundingClientRect().top >= box.bottom);
+    return firstHidden ? { page: firstHidden.getAttribute('data-page'), drawn: Boolean(firstHidden.querySelector('canvas')) } : null;
+  });
+  if (!below || !below.drawn) failures.push(`the page just below the screen should already be drawn (${JSON.stringify(below)})`);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.waitForTimeout(800);
+  const zoomed = await page.evaluate(() => document.querySelector('.zoom-controls span').textContent);
+  await page.evaluate(() => { document.querySelector('.continuous-scroll').scrollTop = 6000; });
+  await page.waitForTimeout(900);
+  await page.evaluate(() => { document.querySelector('.continuous-scroll').scrollTop = 0; });
+  await page.waitForTimeout(1200);
+  const back = await page.evaluate(() => document.querySelector('.zoom-controls span').textContent);
+  if (back !== zoomed) failures.push(`page 1 coming back on screen changed the zoom (${zoomed} → ${back})`);
   await page.evaluate(() => { const s = document.querySelector('.continuous-scroll'); s.scrollTop = s.scrollHeight; });
   await page.waitForTimeout(1500);
   if (!(await page.locator('#pdf-page-40 .pdf-stage canvas').count())) failures.push('scrolling to the end should draw the last page');
