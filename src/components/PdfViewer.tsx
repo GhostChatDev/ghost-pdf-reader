@@ -35,7 +35,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<TextItem[]>([]);
-  const [size_, setSize] = useState({ width: 0, height: 0 });
+  const [size_, setSize] = useState({ width: 0, height: 0, pageWidth: 0, pageHeight: 0 }); // on screen, and at 100% (page units)
   const [error, setError] = useState('');
   // The drawing in progress on this page's one canvas: a new page, zoom or turn cancels it and waits for it to stop
   // before drawing again (turning pages faster than they draw showed "Cannot use the same canvas...").
@@ -62,7 +62,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
       try { await task.promise; } finally { if (drawing.current === task) drawing.current = null; }
       if (!alive) return;
       const scale1 = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
-      setSize({ width: viewport.width, height: viewport.height });
+      setSize({ width: viewport.width, height: viewport.height, pageWidth: scale1.width, pageHeight: scale1.height });
       const text = await pdfPage.getTextContent() as TextContent;
       const next = text.items.filter((item): item is PdfTextItem => 'str' in item).map((item) => {
         const tx = scale1.transform;
@@ -125,7 +125,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} settings={settings} onUndo={onUndo} />
+        <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} settings={settings} onUndo={onUndo} />
         {overlay}
       </div>
     </div>

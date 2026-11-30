@@ -64,7 +64,19 @@ export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): Record<
 export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
 export type PointerDevice = 'pen' | 'mouse' | 'touch';
 export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice };
-export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */ };
+export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */;
+  unit?: 'page' /* points and size in page units (the page at 100%, as the exports draw it); none: screen pixels at the zoom it was drawn at (before 30 Nov 2026) */ };
+
+// Lines kept the old way (screen pixels of the zoom they were drawn at) slid across the page at every zoom step. Pinned
+// once into page units where they show now (drawn at `scale`, the page's screen pixels per page unit); lines already in
+// page units are left as they are.
+export function toPageUnits(strokes: Stroke[], scale: number): Stroke[] {
+  if (!(scale > 0)) return strokes;
+  return strokes.map((stroke) => stroke.unit === 'page' ? stroke : {
+    ...stroke, unit: 'page' as const, size: stroke.size / scale,
+    points: stroke.points.map((p) => ({ ...p, x: p.x / scale, y: p.y / scale })),
+  });
+}
 
 export function strokeSegmentWidth(stroke: Pick<Stroke, 'tool' | 'size' | 'pointerType'>, previous: StrokePoint, current: StrokePoint): number {
   const isStylus = stroke.pointerType === 'pen' || previous.pointerType === 'pen' || current.pointerType === 'pen';
@@ -160,6 +172,7 @@ export type DrawingEngineConfig = {
   onTwoFingerPan?: (dx: number, dy: number) => void;
   promptNote?: () => string | null;
   onUndo?: () => void; // a two-finger tap
+  hitRadius?: number; // the eraser's reach in page units (12 screen pixels at the zoom shown)
   // Settings (lib/settings.ts). Left out: on, as PipReader always worked.
   fingerDraws?: boolean; penOnlyAfterPen?: boolean; twoFingerMove?: boolean; twoFingerUndo?: boolean; pressure?: boolean; sideButtonErases?: boolean;
 };
@@ -196,8 +209,9 @@ function toStrokePoint(ev: DrawingPointerEventInput, pType: PointerDevice, width
   };
 }
 
-function nearStroke(p: StrokePoint, stroke: Stroke) {
-  const radius = Math.max(12, stroke.size);
+// The eraser's reach: 12 screen pixels (hitRadius, in page units, from the drawing layer), or the line's own width.
+function nearStroke(p: StrokePoint, stroke: Stroke, reach = 12) {
+  const radius = Math.max(reach, stroke.size);
   return stroke.points.some((item) => Math.hypot(item.x - p.x, item.y - p.y) <= radius);
 }
 
@@ -211,7 +225,7 @@ function cancelActiveStroke(state: DrawingEngineState) {
 
 function newDraft(tool: DrawingTool, p: StrokePoint, pType: PointerDevice, cfg: DrawingEngineConfig): Stroke {
   const baseSize = tool === 'pencil' ? Math.max(2, cfg.size * 0.6) : tool === 'marker' ? cfg.size * 1.5 : cfg.size;
-  return { id: crypto.randomUUID(), tool: tool as Stroke['tool'], color: cfg.color, size: baseSize, opacity: tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType };
+  return { id: crypto.randomUUID(), tool: tool as Stroke['tool'], color: cfg.color, size: baseSize, opacity: tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType, unit: 'page' };
 }
 
 export function handleDrawingPointerDown(
@@ -246,7 +260,7 @@ export function handleDrawingPointerDown(
       const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
       const tool = cfg.tool === 'note' ? 'pen' : cfg.tool;
       state.extra.set(ev.pointerId, tool === 'eraser'
-        ? { tool, draft: null, erased: new Set(cfg.strokes.filter((s) => nearStroke(p, s)).map((s) => s.id)) }
+        ? { tool, draft: null, erased: new Set(cfg.strokes.filter((s) => nearStroke(p, s, cfg.hitRadius)).map((s) => s.id)) }
         : { tool, erased: new Set(), draft: newDraft(tool, p, pType, cfg) });
       return { prevented: true, captured: true };
     }
@@ -265,13 +279,13 @@ export function handleDrawingPointerDown(
   state.activePointerId = ev.pointerId;
   const p = toStrokePoint(ev, pType, cfg.width, cfg.height, cfg.pressure !== false);
   if (tool === 'eraser') {
-    state.erased = new Set(cfg.strokes.filter((s) => nearStroke(p, s)).map((s) => s.id));
+    state.erased = new Set(cfg.strokes.filter((s) => nearStroke(p, s, cfg.hitRadius)).map((s) => s.id));
   } else if (tool === 'note') {
     state.drawing = false;
     state.activePointerId = null;
     const text = cfg.promptNote ? cfg.promptNote() : (typeof window !== 'undefined' ? window.prompt('Sticky note text:') : null);
     if (text && text.trim()) {
-      cfg.onChange([...cfg.strokes, { id: crypto.randomUUID(), tool: 'note', color: cfg.color, size: cfg.size, opacity: cfg.opacity, points: [p], noteText: text.trim(), pointerType: pType }]);
+      cfg.onChange([...cfg.strokes, { id: crypto.randomUUID(), tool: 'note', color: cfg.color, size: cfg.size, opacity: cfg.opacity, points: [p], noteText: text.trim(), pointerType: pType, unit: 'page' }]);
     }
   } else {
     state.draft = newDraft(tool, p, pType, cfg);
@@ -300,7 +314,7 @@ export function handleDrawingPointerMove(
     const one = state.extra.get(ev.pointerId); // a second finger drawing its own line (two fingers draw)
     if (one) {
       const p = toStrokePoint(ev, pType, cfg.width, cfg.height);
-      if (one.tool === 'eraser') cfg.strokes.forEach((s) => { if (nearStroke(p, s)) one.erased.add(s.id); });
+      if (one.tool === 'eraser') cfg.strokes.forEach((s) => { if (nearStroke(p, s, cfg.hitRadius)) one.erased.add(s.id); });
       else if (one.draft) one.draft = { ...one.draft, points: [...one.draft.points, p] };
       return { prevented: true };
     }
@@ -340,7 +354,7 @@ export function handleDrawingPointerMove(
   if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return { prevented: false };
   const p = toStrokePoint(ev, pType, cfg.width, cfg.height, cfg.pressure !== false);
   if ((state.strokeTool ?? cfg.tool) === 'eraser') {
-    const hits = cfg.strokes.filter((s) => !state.erased.has(s.id) && nearStroke(p, s)).map((s) => s.id);
+    const hits = cfg.strokes.filter((s) => !state.erased.has(s.id) && nearStroke(p, s, cfg.hitRadius)).map((s) => s.id);
     if (hits.length) state.erased = new Set([...state.erased, ...hits]);
   } else if (state.draft) {
     state.draft = { ...state.draft, points: [...state.draft.points, p] };
