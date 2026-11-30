@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, MousePointer2, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { addLayer, defaultLayers, drawOnActive, moveLayer, renameLayer, setActive, shownInOrder, toggleLayer, type Layers } from '../lib/layers';
+import { scrollPageBy } from './usePinchZoom';
 
 import {
   createDrawingEngineState,
@@ -81,6 +82,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       pressure: event.pressure,
+      buttons: event.buttons,
       clientX: event.clientX,
       clientY: event.clientY,
       box,
@@ -97,11 +99,13 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       pressure: event.pressure,
+      buttons: event.buttons,
       clientX: event.clientX,
       clientY: event.clientY,
       box,
     }, getConfig());
     if (res.prevented) event.preventDefault();
+    if (res.scroll) scrollPageBy(event.currentTarget, -res.scroll.dx, -res.scroll.dy); // since a pen was used, a finger moves the page
     setTick((t) => t + 1);
   }
   function up(event: React.PointerEvent<SVGSVGElement>) {
@@ -110,6 +114,7 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       pressure: event.pressure,
+      buttons: event.buttons,
       clientX: event.clientX,
       clientY: event.clientY,
       box,
