@@ -1,0 +1,89 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import type { ReaderDocument } from '../lib/documents';
+import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
+import './read-aloud.css';
+
+const RATE_KEY = 'pipreader.readRate';
+const savedRate = () => { try { const r = Number(localStorage.getItem(RATE_KEY)); return (RATES as readonly number[]).includes(r) ? r : 1; } catch { return 1; } };
+type SpeechWindow = Window & { __pipSpeech?: (e: NativeEvent) => void };
+
+// The read-aloud bar: reads from the page you're on, shows the sentence it's reading, and turns the pages as it goes.
+// Turning the page yourself starts reading there. Closing the bar stops the voice.
+export default function ReadAloudBar({ document, page, onPage, onClose }: { document: ReaderDocument; page: number; onPage: (page: number) => void; onClose: () => void }) {
+  const pdf = document.kind === 'pdf';
+  const [from, setFrom] = useState({ page: pdf ? page : 1, n: 0 });
+  const sentences = useMemo(() => sentencesFrom(document.text, from.page), [document.text, from]);
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [rate, setRate] = useState(savedRate);
+  const [problem, setProblem] = useState('');
+  const reader = useRef<Reader | null>(null);
+  const rateNow = useRef(rate);
+  const shown = useRef(page); // the page this bar turned to last, so its own turns don't restart the reading
+
+  useEffect(() => {
+    setProblem(''); setIndex(0); setFinished(false);
+    if (!sentences.length) { setPlaying(false); setProblem('There’s no text to read from this page on.'); return; }
+    const w = window as SpeechWindow;
+    const native = nativeSpeech(w);
+    const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+    // An Android web view has a speechSynthesis that says nothing: without the app's voice, say so instead.
+    if (!native && (!synth || /; wv\)/.test(navigator.userAgent))) { setPlaying(false); setProblem('Read aloud isn’t available here yet.'); return; }
+    const lang = detectLanguage(document.text);
+    const r = createReader({
+      sentences, lang, title: document.name, native, synth,
+      utterance: (text) => new SpeechSynthesisUtterance(text),
+      voice: synth && !native ? pickVoice(synth.getVoices(), lang) : null,
+      onEvent: (e) => {
+        if (e.type === 'sentence') {
+          setIndex(e.index);
+          const p = sentences[e.index]?.page;
+          if (pdf && p && p !== shown.current) { shown.current = p; onPage(p); }
+        } else if (e.type === 'playing') setPlaying(e.value);
+        else if (e.type === 'done') { setPlaying(false); setFinished(true); }
+        else { setPlaying(false); setProblem('Reading stopped. Press play to try again.'); }
+      },
+    });
+    reader.current = r;
+    w.__pipSpeech = (e) => r.handle(e);
+    r.start(0, rateNow.current);
+    setPlaying(true);
+    return () => { r.stop(); if (w.__pipSpeech) delete w.__pipSpeech; reader.current = null; };
+  }, [sentences]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // You turned the page: read from there.
+  useEffect(() => {
+    if (pdf && page !== shown.current) { shown.current = page; setFrom((f) => ({ page, n: f.n + 1 })); }
+  }, [page, pdf]);
+
+  const toggle = () => {
+    const r = reader.current;
+    if (!r) return;
+    if (playing) { r.pause(); setPlaying(false); }
+    else if (finished) { setFinished(false); r.start(0, rateNow.current); setPlaying(true); }
+    else { setProblem(''); r.resume(); setPlaying(true); }
+  };
+  const changeRate = (value: number) => {
+    setRate(value); rateNow.current = value;
+    try { localStorage.setItem(RATE_KEY, String(value)); } catch { /* storage off: this speed for now */ }
+    reader.current?.setRate(value);
+  };
+  const now = sentences[index];
+
+  return <section className="read-aloud" aria-label="Read aloud">
+    <div className="read-aloud-controls">
+      <button className="icon-button" onClick={() => reader.current?.jump(index - 1)} disabled={!reader.current || index <= 0} aria-label="Previous sentence"><SkipBack size={18} /></button>
+      <button className="icon-button read-aloud-play" onClick={toggle} disabled={!reader.current} aria-label={playing ? 'Pause reading' : 'Read'}>{playing ? <Pause size={20} /> : <Play size={20} />}</button>
+      <button className="icon-button" onClick={() => reader.current?.jump(index + 1)} disabled={!reader.current || index >= sentences.length - 1} aria-label="Next sentence"><SkipForward size={18} /></button>
+      <label className="read-aloud-speed"><span className="visually-hidden">Reading speed</span>
+        <select value={rate} onChange={(e) => changeRate(Number(e.target.value))}>{RATES.map((r) => <option key={r} value={r}>{r}×</option>)}</select>
+      </label>
+    </div>
+    <p className="read-aloud-now">
+      {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{now.text}</> : '')}
+    </p>
+    <button className="icon-button" onClick={onClose} aria-label="Stop reading and close"><X size={18} /></button>
+  </section>;
+}
