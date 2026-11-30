@@ -74,8 +74,9 @@ try {
   await page.getByRole('button', { name: '★ Bookmarked' }).waitFor();
   console.log('PASS: the PDF is in the library after reload, at page 2, with its bookmark.');
 
-  // Test 2: remove it, reload, and it is gone (stored copy deleted too).
-  await page.getByRole('button', { name: `Close ${NAME}` }).click();
+  // Test 2: delete it (the library's Delete asks first: OK), reload, and it is gone (stored copy deleted too).
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: `Delete ${NAME}` }).click();
   await waitFor(async () => (await storedRecords(page)).length === 0, 'stored copy deleted');
   await page.reload();
   await page.locator('.library-heading').waitFor();

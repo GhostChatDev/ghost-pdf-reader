@@ -10,7 +10,7 @@ test('Markdown and common text formats are accepted', () => {
 });
 
 test('binary formats still get a clear message', () => {
-  for (const name of ['photo.heic', 'clip.mp4', 'archive.zip']) {
+  for (const name of ['scan.tiff', 'clip.mp4', 'archive.zip']) {
     assert.match(fileProblem(name, 100), /isn’t supported/);
   }
   assert.ok(!extensions.includes('zip'));

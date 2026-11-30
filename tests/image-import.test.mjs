@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { jpegToPdf, imageExtensions } from '../src/lib/image-pdf.ts';
 import { fileProblem } from '../src/lib/search.ts';
 
-test('PNG and JPG photos are accepted; HEIC still gets a clear message', () => {
+// HEIC (an iPhone's photos) opens where the browser can read it (Safari, the owner, 30 Nov 2026: "Input image"); where
+// it can't (Chrome), imageFileToPdf says so plainly. TIFF still gets a clear message before anything is read.
+test('PNG, JPG, WebP and HEIC photos are accepted; TIFF still gets a clear message', () => {
   assert.equal(fileProblem('ghost-media-demo.png', 1000), '');
   assert.equal(fileProblem('Photo.JPG', 1000), '');
   assert.equal(fileProblem('scan.webp', 1000), '');
-  assert.match(fileProblem('photo.heic', 10), /isn’t supported/);
+  assert.equal(fileProblem('IMG_0042.HEIC', 1000), '');
+  assert.equal(fileProblem('photo.heif', 1000), '');
+  assert.ok(imageExtensions.includes('heic') && imageExtensions.includes('heif'), 'HEIC opens as a picture, not as text');
+  assert.match(fileProblem('scan.tiff', 10), /isn’t supported/);
   for (const ext of imageExtensions) assert.equal(fileProblem(`a.${ext}`, 10), '');
 });
 
