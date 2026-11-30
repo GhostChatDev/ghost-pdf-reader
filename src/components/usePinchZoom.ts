@@ -19,7 +19,7 @@ const scrollBy = (stage: HTMLElement, dx: number, dy: number) => {
 };
 
 type Live = { startDist: number; startMid: Point; mid: Point; scale: number; at: number; fraction: Point; byWheel: boolean };
-type Opts = { zoom: number; size: { width: number; height: number }; onZoom: (zoom: number) => void; onFit: () => void };
+type Opts = { zoom: number; size: { width: number; height: number }; onZoom: (zoom: number) => void; onFit: () => void; whole?: boolean };
 
 // Procreate-style zoom on one page (lib/pinch.ts has the numbers). Two fingers, a trackpad pinch (ctrl + wheel) or
 // Safari's gesture events scale the page, its text and its drawing live, as one picture, around the fingers and moving
@@ -45,6 +45,8 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
+    // One page on screen: the whole reading area listens (two fingers on the empty space around a picture zoom it too).
+    const surface: HTMLElement = (o.current.whole ? (stage.closest(".pdf-layout") as HTMLElement | null) : null) ?? stage;
     let live: Live | null = null;
     let wheelTimer = 0;
     let gestures = false; // Safari sends gesture events; then its ctrl + wheel events are left alone
@@ -110,24 +112,24 @@ export function usePinchZoom(stageRef: RefObject<HTMLDivElement | null>, canvasR
     const gestureChange = (e: Event) => { e.preventDefault(); if (live) show((e as Gesture).scale, live.startMid); };
     const gestureEnd = (e: Event) => { e.preventDefault(); end(); };
 
-    stage.addEventListener('touchstart', touchStart, { passive: false });
-    stage.addEventListener('touchmove', touchMove, { passive: false });
-    stage.addEventListener('touchend', touchEnd);
-    stage.addEventListener('touchcancel', touchEnd);
-    stage.addEventListener('wheel', wheel, { passive: false });
-    stage.addEventListener('gesturestart', gestureStart);
-    stage.addEventListener('gesturechange', gestureChange);
-    stage.addEventListener('gestureend', gestureEnd);
+    surface.addEventListener('touchstart', touchStart, { passive: false });
+    surface.addEventListener('touchmove', touchMove, { passive: false });
+    surface.addEventListener('touchend', touchEnd);
+    surface.addEventListener('touchcancel', touchEnd);
+    surface.addEventListener('wheel', wheel, { passive: false });
+    surface.addEventListener('gesturestart', gestureStart);
+    surface.addEventListener('gesturechange', gestureChange);
+    surface.addEventListener('gestureend', gestureEnd);
     return () => {
       window.clearTimeout(wheelTimer);
-      stage.removeEventListener('touchstart', touchStart);
-      stage.removeEventListener('touchmove', touchMove);
-      stage.removeEventListener('touchend', touchEnd);
-      stage.removeEventListener('touchcancel', touchEnd);
-      stage.removeEventListener('wheel', wheel);
-      stage.removeEventListener('gesturestart', gestureStart);
-      stage.removeEventListener('gesturechange', gestureChange);
-      stage.removeEventListener('gestureend', gestureEnd);
+      surface.removeEventListener('touchstart', touchStart);
+      surface.removeEventListener('touchmove', touchMove);
+      surface.removeEventListener('touchend', touchEnd);
+      surface.removeEventListener('touchcancel', touchEnd);
+      surface.removeEventListener('wheel', wheel);
+      surface.removeEventListener('gesturestart', gestureStart);
+      surface.removeEventListener('gesturechange', gestureChange);
+      surface.removeEventListener('gestureend', gestureEnd);
     };
   }, [stageRef, canvasRef]);
 }

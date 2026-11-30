@@ -98,6 +98,10 @@
     display: none; /* the page gets the room; ✕ goes back to the library */
   }
 
+  .is-reading .workspace {
+    min-height: 100dvh; /* the header is hidden: the reader gets its height too */
+  }
+
   .app-shell .reader-bar {
     flex-wrap: wrap;
     gap: 0;
@@ -200,6 +204,12 @@
     padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
   }
 
+  /* The page's area reaches under the dock (two fingers there zoom too) and keeps the room for the dock inside it. */
+  .is-reading .reader-area > .pdf-layout {
+    margin-bottom: calc(-1 * (max(10px, env(safe-area-inset-bottom)) + 76px));
+    padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+  }
+
   .is-reading .read-aloud {
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
   }
@@ -219,4 +229,21 @@
 /* Pinch on the page is PipReader's own zoom (usePinchZoom), never the browser zooming the whole app; one finger scrolls. */
 .pdf-stage {
   touch-action: pan-x pan-y;
+}
+
+/* The whole reading area is the canvas (the owner, 30 Nov 2026: "make this whole screen able to edit or zoom"): it
+   fills the space down to the dock, two fingers anywhere in it zoom (usePinchZoom), a page smaller than the area sits
+   in the middle, and the page's own box never scrolls (it is exactly the page's size: no stray scrollbars). */
+.app-shell .pdf-stage {
+  overflow: hidden;
+  margin: 0 auto 24px;
+}
+
+.app-shell .pdf-layout {
+  flex: 1 0 auto;
+  touch-action: pan-x pan-y;
+}
+
+.app-shell .pdf-layout > .viewer-body {
+  margin-block: auto;
 }
