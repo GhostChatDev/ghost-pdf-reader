@@ -1,0 +1,185 @@
+/* "Continue your reading journey", from the owner's mockup: a warm card with teal corners, the first page and Pip, the
+   title, when it was last read, a coral bar with a teal fill, the page, and a teal Continue Reading; then the other
+   books with how far each is. */
+.journey {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.journey > h2 {
+  margin: 4px 0 12px;
+  text-align: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 500;
+}
+
+.journey-hero {
+  position: relative;
+  padding: 18px 20px 20px;
+  border: 1px solid #D6CBA9;
+  border-radius: 18px;
+  background: #F4EEE2;
+  box-shadow: 0 8px 24px rgba(45, 49, 48, 0.12);
+  text-align: left;
+}
+
+/* Teal corner marks, as in the mockup. */
+.journey-hero::before,
+.journey-hero::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 4px solid #A3C9C4;
+}
+
+.journey-hero::before {
+  top: -2px;
+  left: -2px;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 14px 0 0 0;
+}
+
+.journey-hero::after {
+  right: -2px;
+  bottom: -2px;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 0 0 14px 0;
+}
+
+.journey-art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.journey-thumb {
+  width: 110px;
+  height: auto;
+  border: 1px solid #DDD5C6;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.journey-thumb.is-text {
+  display: grid;
+  place-items: center;
+  height: 140px;
+  color: #6B6862;
+}
+
+.journey-art .mascot {
+  position: absolute;
+  right: calc(50% - 100px);
+  bottom: -6px;
+}
+
+.journey-art .pip {
+  width: 64px;
+  height: 64px;
+}
+
+.journey-hero h3 {
+  margin: 6px 0 4px;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.journey-when {
+  margin: 0 0 12px;
+  color: #4F5A57;
+  font-size: 14px;
+}
+
+.journey-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: #E8877C;
+  overflow: hidden;
+}
+
+.journey-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 12px;
+  border-radius: 999px;
+  background: #0E8A7D;
+}
+
+.journey-pages {
+  margin: 6px 0 14px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.journey-continue {
+  width: 100%;
+  min-height: 48px;
+  font-size: 17px;
+}
+
+.journey-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #D6CBA9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #FAF6EE;
+}
+
+.journey-list li + li {
+  border-top: 1px solid #E6DECD;
+}
+
+.journey-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  text-align: left;
+}
+
+.journey-list button:hover {
+  background: #F1EADB;
+}
+
+.journey-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.journey-done {
+  flex: none;
+  color: #E65C4F;
+}
+
+.journey-list svg {
+  flex: none;
+  margin-left: auto;
+  color: #6B6862;
+}
+
+html[data-theme="dark"] .journey-hero,
+html[data-theme="dark"] .journey-list {
+  border-color: #3E4644;
+  background: #242928;
+  color: #F1EDE4;
+}
+
+html[data-theme="dark"] .journey-when,
+html[data-theme="dark"] .journey-list svg {
+  color: #B5B0A6;
+}
