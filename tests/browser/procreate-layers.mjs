@@ -21,6 +21,7 @@ async function open(page) {
   await page.locator('input[type=file]').first().setInputFiles({ name: 'art.png', mimeType: 'image/png', buffer: picture });
   await page.locator('svg.drawing-layer').first().waitFor();
   await page.getByRole('button', { name: 'Draw', exact: true }).first().click();
+  { const layersButton = page.getByRole('button', { name: 'Layers', exact: true }); if ((page.viewportSize()?.width ?? 0) >= 761 && (await layersButton.getAttribute('aria-expanded')) === 'false') await layersButton.click(); } // the layer list opens from its button (closed at first, like Procreate)
 }
 async function draw(page, from, to) {
   await page.evaluate(() => document.querySelector('svg.drawing-layer').scrollIntoView({ block: 'center' })); // under the tools
@@ -110,6 +111,7 @@ try {
   await page.locator('.file-list .file-open', { hasText: 'art.png' }).click();
   await page.locator('svg.drawing-layer').first().waitFor();
   await page.getByRole('button', { name: 'Draw', exact: true }).first().click();
+  { const layersButton = page.getByRole('button', { name: 'Layers', exact: true }); if ((page.viewportSize()?.width ?? 0) >= 761 && (await layersButton.getAttribute('aria-expanded')) === 'false') await layersButton.click(); } // the layer list opens from its button (closed at first, like Procreate)
   await page.getByRole('button', { name: 'Draw on beach' }).waitFor();
   await page.locator('svg.drawing-layer image').waitFor();
   assert.match(await page.locator('svg.drawing-layer image').getAttribute('href'), /^blob:/, 'the photo comes back from the device');

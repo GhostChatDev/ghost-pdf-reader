@@ -103,9 +103,29 @@ html[data-theme="dark"] .layer-note{background:#3A2422;color:#F6C9C2}
 .layers-toggle{gap:6px}
 .layers-toggle svg:last-child{transition:transform .15s ease}
 .layers-toggle.is-open svg:last-child{transform:rotate(180deg)}
-.export-buttons{display:flex;flex-direction:column;gap:8px}
+.export-actions{padding:0 20px}
+.export-buttons{display:flex;flex-direction:row;gap:8px;flex:1 1 100%}
+.export-buttons .button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.2}
 @media (max-width:760px){
-  .export-actions{margin-top:8px;padding:0 20px}
+  .export-actions{margin-top:8px;padding:0 12px}
   .export-buttons{flex:1 1 100%;flex-direction:row}
   .export-buttons .button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.2}
 }
+
+/* PipReader's own brushes (lib/brushes.ts): the library under the tools, each brush with a sample of its line. */
+.brushes-toggle.active{background:var(--aqua-light);color:var(--aqua)}
+.brush-library{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;width:100%;padding:8px 0;border-top:1px solid var(--border)}
+.brush-library button{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:10px;min-height:56px;padding:6px 10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.brush-library button[aria-pressed="true"]{border-color:var(--aqua);box-shadow:0 0 0 1px var(--aqua)}
+.brush-library strong{display:block;font-size:14px}
+.brush-library small{display:block;font-size:12px;line-height:1.35;color:var(--muted)}
+.brush-sample{width:84px;height:32px;overflow:visible}
+/* A pen hovering over the page: where and how big it will draw. */
+.drawing-layer .brush-hover{fill:none;stroke:var(--aqua);stroke-width:1.5px;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.85}
+@media (max-width:760px){.brush-library{grid-template-columns:1fr 1fr}.brush-library button{grid-template-columns:1fr;gap:2px;min-height:64px}.brush-library small{display:none}.brush-sample{width:100%}}
+/* Every drawing tool takes the pen and fingers, the new brushes too (the list above names only the classic ones). */
+.drawing-layer:not(.tool-select){pointer-events:auto}
+.drawing-layer:is(.tool-fountain,.tool-calligraphy,.tool-watercolor,.tool-crayon,.tool-airbrush,.tool-monoline){cursor:crosshair}
+/* A phone: eight tool buttons in one row (the brushes button made it 3 px wider than the screen), lined up with the
+   save buttons 12 px in. */
+@media (max-width:760px){.drawing-toolbar{padding-left:12px;padding-right:12px}.drawing-tools{flex-wrap:wrap}.drawing-tools .icon-button{width:40px;min-width:40px}}

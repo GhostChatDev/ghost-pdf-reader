@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, ImagePlus, Layers3, MousePointer2, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, ImagePlus, Layers3, MousePointer2, Palette, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { BRUSHES, brushLook, brushWidth, isLibraryBrush } from '../lib/brushes';
 import { BACKGROUND, addLayer, backgroundOf, defaultLayers, drawOnActive, fitInside, layerStack, moveLayer, opacityOf, photosOf, renameLayer, setActive, setBackground, setFill, setOpacity, toggleLayer, type Layers } from '../lib/layers';
 import { usePhotoUrls } from '../lib/layer-photos';
 import { scrollPageBy } from './usePinchZoom';
@@ -23,6 +24,12 @@ export {
 };
 export type { DrawingEngineConfig, DrawingTool, PointerDevice, Stroke, StrokePoint };
 
+// What the engine needs from a pointer event, with how a pen is held (tilt, altitude, azimuth) where the device says.
+function pointerInput(event: React.PointerEvent<SVGSVGElement>, box: DOMRect) {
+  const native = event.nativeEvent as PointerEvent & { altitudeAngle?: number; azimuthAngle?: number };
+  return { pointerId: event.pointerId, pointerType: event.pointerType, pressure: event.pressure, buttons: event.buttons, clientX: event.clientX, clientY: event.clientY, box, tiltX: event.tiltX, tiltY: event.tiltY, altitudeAngle: native.altitudeAngle, azimuthAngle: native.azimuthAngle };
+}
+
 export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, hasStrokes, onTool, onColor, onSize, onOpacity, onUndo, onRedo, onClear, layers, onLayers, onDeleteLayer, onAddPhoto }: {
   tool: DrawingTool; color: string; size: number; opacity: number; canUndo: boolean; canRedo: boolean; hasStrokes: boolean;
   onTool: (tool: DrawingTool) => void; onColor: (color: string) => void; onSize: (size: number) => void;
@@ -30,12 +37,14 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
   layers?: Layers; onLayers?: (layers: Layers) => void; onDeleteLayer?: (id: string) => void;
   onAddPhoto?: (file: File) => Promise<string>; // '' when added, else a short message
 }) {
-  // The layer list waits behind a Layers button, like Procreate: closed on a phone, where it filled the screen and left
-  // no page to draw on; open on an iPad or a Mac, where there's room.
-  const [layersOpen, setLayersOpen] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 900px)').matches);
+  // The layer list waits behind a Layers button, like Procreate, closed at first: open, it pushed the page down to 700 px
+  // on a phone and 589 px on a Mac, leaving little page to draw on.
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [brushesOpen, setBrushesOpen] = useState(false); // PipReader's own brushes (lib/brushes.ts)
   const tools = [{ id: 'select' as const, label: 'Select text', Icon: MousePointer2 }, { id: 'pen' as const, label: 'Pen', Icon: Brush }, { id: 'pencil' as const, label: 'Pencil', Icon: Brush }, { id: 'marker' as const, label: 'Marker', Icon: Highlighter }, { id: 'highlighter' as const, label: 'Highlighter', Icon: Highlighter }, { id: 'note' as const, label: 'Sticky note', Icon: Brush }, { id: 'eraser' as const, label: 'Eraser', Icon: Eraser }];
   return <div className="drawing-toolbar" aria-label="Drawing tools">
-    <div className="drawing-tools">{tools.map(({ id, label, Icon }) => <button key={id} className={`icon-button ${tool === id ? 'active' : ''}`} aria-label={label} aria-pressed={tool === id} title={label} onClick={() => onTool(id)}><Icon size={18} /></button>)}</div>
+    <div className="drawing-tools">{tools.map(({ id, label, Icon }) => <button key={id} className={`icon-button ${tool === id ? 'active' : ''}`} aria-label={label} aria-pressed={tool === id} title={label} onClick={() => onTool(id)}><Icon size={18} /></button>)}<button className={`icon-button brushes-toggle ${isLibraryBrush(tool) ? 'active' : ''}`} aria-label="More brushes" title="More brushes" aria-expanded={brushesOpen} aria-pressed={isLibraryBrush(tool)} onClick={() => setBrushesOpen(!brushesOpen)}><Palette size={18} /></button></div>
+    {brushesOpen && <div className="brush-library" role="group" aria-label="Brushes">{BRUSHES.map((brush) => <button key={brush.id} type="button" aria-pressed={tool === brush.id} onClick={() => { onTool(brush.id); setBrushesOpen(false); }}><BrushSample tool={brush.id} color={color} /><span><strong>{brush.label}</strong><small>{brush.hint}</small></span></button>)}</div>}
     <div className="drawing-colors" aria-label="Stroke colour">{['#172a26', '#00a38f', '#e7b83f', '#e56b6f'].map((value) => <button key={value} className={`color-swatch ${color === value ? 'active' : ''}`} style={{ '--swatch': value } as React.CSSProperties} aria-label={`Use ${value} ink`} aria-pressed={color === value} onClick={() => onColor(value)} />)}<label className="custom-color" title="Custom ink colour"><span className="visually-hidden">Custom ink colour</span><input type="color" value={color} onChange={(event) => onColor(event.target.value)} /></label></div>
     <label className="drawing-range">Size <input aria-label="Brush size" type="range" min="2" max="32" value={size} onChange={(event) => onSize(Number(event.target.value))} /><output>{size}</output></label>
     <label className="drawing-range">Opacity <input aria-label="Brush opacity" type="range" min="10" max="100" value={Math.round(opacity * 100)} onChange={(event) => onOpacity(Number(event.target.value) / 100)} /><output>{Math.round(opacity * 100)}%</output></label>
@@ -43,6 +52,38 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
     {layers && onLayers && <button className={`button quiet layers-toggle ${layersOpen ? 'is-open' : ''}`} aria-label="Layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}><Layers3 size={17} />Layers<ChevronDown size={15} aria-hidden="true" /></button>}
     {layers && onLayers && layersOpen && <LayersPanel layers={layers} onLayers={onLayers} onDelete={onDeleteLayer} onAddPhoto={onAddPhoto} />}
   </div>;
+}
+
+// One stroke as SVG, the same rules the exports use (lib/markup.ts): each segment's width from its brush (lib/brushes.ts)
+// or the classic pen and pencil pressure rule; a soft, ragged or grainy brush gets its own small filter.
+export function paintStroke(stroke: Stroke) {
+  if (stroke.tool === 'note' && stroke.points[0]) return <g key={stroke.id} transform={`translate(${stroke.points[0].x},${stroke.points[0].y})`}><rect width="140" height="54" rx="6" fill="#fff3b0" stroke={stroke.color} /><text x="8" y="22" fontSize="12" fill="#232726">{(stroke.noteText || '').slice(0, 22)}</text></g>;
+  const look = brushLook(stroke);
+  const filter = look.blur || look.grain || look.ragged ? `brush-${stroke.id.replace(/[^\w-]/g, '')}` : '';
+  const n = stroke.points.length - 1;
+  const opacity = (stroke.tool === 'highlighter' ? stroke.opacity * 0.42 : stroke.opacity) * look.alpha;
+  return <g key={stroke.id} data-tool={stroke.tool} data-pointer-type={stroke.pointerType || 'mouse'} opacity={opacity} style={{ mixBlendMode: stroke.tool === 'highlighter' || look.multiply ? 'multiply' : 'normal' }}>
+    {filter && <BrushFilter id={filter} stroke={stroke} />}
+    <g filter={filter ? `url(#${filter})` : undefined}>{stroke.points.slice(1).map((p, index) => { const previous = stroke.points[index]; const middleX = (previous.x + p.x) / 2; const middleY = (previous.y + p.y) / 2; const segWidth = brushWidth(stroke, previous, p, index, n) ?? strokeSegmentWidth(stroke, previous, p); return <path key={index} d={`M ${previous.x} ${previous.y} Q ${previous.x} ${previous.y} ${middleX} ${middleY} T ${p.x} ${p.y}`} fill="none" stroke={stroke.color} strokeWidth={segWidth} strokeLinecap="round" strokeLinejoin="round" />; })}</g>
+  </g>;
+}
+
+// Watercolour: a wobbly, soft edge; airbrush: a soft spray; crayon: wax grain (holes where the paper shows).
+function BrushFilter({ id, stroke }: { id: string; stroke: Stroke }) {
+  const look = brushLook(stroke);
+  const seed = [...stroke.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
+  return <filter id={id} x="-50%" y="-50%" width="200%" height="200%">
+    {look.ragged && <><feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves={2} seed={seed} result="wobble" /><feDisplacementMap in="SourceGraphic" in2="wobble" scale={Math.max(2, stroke.size * 0.7)} xChannelSelector="R" yChannelSelector="G" result="ragged" /></>}
+    {look.blur > 0 && <feGaussianBlur in={look.ragged ? 'ragged' : 'SourceGraphic'} stdDeviation={look.blur} />}
+    {look.grain && <><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={1} seed={seed} result="grain" /><feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.8 1.45" result="paper" /><feComposite in="SourceGraphic" in2="paper" operator="in" /></>}
+  </filter>;
+}
+
+// A little wave drawn with a brush, for the brush library.
+function BrushSample({ tool, color }: { tool: Stroke['tool']; color: string }) {
+  const points = Array.from({ length: 13 }, (_, i) => ({ x: 6 + i * 6, y: 16 - Math.sin(i / 2) * 8, pressure: 0.35 + 0.5 * Math.sin((i / 12) * Math.PI), t: i * (i < 6 ? 30 : 12) }));
+  const stroke: Stroke = { id: `sample-${tool}`, tool, color, size: 4, opacity: 1, points, unit: 'page' };
+  return <svg className="brush-sample" viewBox="0 0 84 32" aria-hidden="true">{paintStroke(stroke)}</svg>;
 }
 
 // Layers, Procreate-style (lib/layers.ts): top layer first, as in Procreate, and the Background last. Tap a name to draw
@@ -104,6 +145,7 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
   onPinchZoom?: (scaleRatio: number) => void; onTwoFingerPan?: (dx: number, dy: number) => void; settings?: DrawingSettings; onUndo?: () => void;
 }) {
   const [, setTick] = useState(0);
+  const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const engine = useRef(createDrawingEngineState());
   useEffect(() => {
     const st = engine.current;
@@ -132,15 +174,8 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
   // Two fingers (pinch and pan) are the page's gesture now (usePinchZoom: live, then sharp); here they only stop a stroke.
   function down(event: React.PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
-    const res = handleDrawingPointerDown(engine.current, {
-      pointerId: event.pointerId,
-      pointerType: event.pointerType,
-      pressure: event.pressure,
-      buttons: event.buttons,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      box,
-    }, getConfig());
+    if (hover) setHover(null);
+    const res = handleDrawingPointerDown(engine.current, pointerInput(event, box), getConfig());
     if (res.prevented) event.preventDefault();
     if (res.captured) {
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
@@ -149,30 +184,17 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
   }
   function move(event: React.PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
-    const res = handleDrawingPointerMove(engine.current, {
-      pointerId: event.pointerId,
-      pointerType: event.pointerType,
-      pressure: event.pressure,
-      buttons: event.buttons,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      box,
-    }, getConfig());
+    // A pen above the page (S Pen's hover, Apple Pencil's hover): a ring shows where and how big it will draw.
+    if (event.pointerType === 'pen' && event.buttons === 0 && tool !== 'select') setHover({ x: (event.clientX - box.left) * pageWidth / (box.width || 1), y: (event.clientY - box.top) * pageHeight / (box.height || 1) });
+    else if (hover) setHover(null);
+    const res = handleDrawingPointerMove(engine.current, pointerInput(event, box), getConfig());
     if (res.prevented) event.preventDefault();
     if (res.scroll) scrollPageBy(event.currentTarget, -res.scroll.dx, -res.scroll.dy); // since a pen was used, a finger moves the page
     setTick((t) => t + 1);
   }
   function up(event: React.PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
-    handleDrawingPointerUp(engine.current, {
-      pointerId: event.pointerId,
-      pointerType: event.pointerType,
-      pressure: event.pressure,
-      buttons: event.buttons,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      box,
-    }, getConfig());
+    handleDrawingPointerUp(engine.current, pointerInput(event, box), getConfig());
     setTick((t) => t + 1);
   }
   const { drafts, erased } = liveMarks(engine.current); // lines still being drawn (two fingers: two of them)
@@ -182,9 +204,11 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
   const shownLayers = layers ?? defaultLayers();
   const stack = layerStack(strokes, shownLayers);
   const urls = usePhotoUrls(photosOf(shownLayers));
-  const paint = (stroke: Stroke) => stroke.tool === 'note' && stroke.points[0] ? <g key={stroke.id} transform={`translate(${stroke.points[0].x},${stroke.points[0].y})`}><rect width="140" height="54" rx="6" fill="#fff3b0" stroke={stroke.color} /><text x="8" y="22" fontSize="12" fill="#232726">{(stroke.noteText || '').slice(0, 22)}</text></g> : <g key={stroke.id} data-tool={stroke.tool} data-pointer-type={stroke.pointerType || 'mouse'} opacity={stroke.tool === 'highlighter' ? stroke.opacity * 0.42 : stroke.opacity} style={{ mixBlendMode: stroke.tool === 'highlighter' ? 'multiply' : 'normal' }}>{stroke.points.slice(1).map((p, index) => { const previous = stroke.points[index]; const middleX = (previous.x + p.x) / 2; const middleY = (previous.y + p.y) / 2; const segWidth = strokeSegmentWidth(stroke, previous, p); return <path key={index} d={`M ${previous.x} ${previous.y} Q ${previous.x} ${previous.y} ${middleX} ${middleY} T ${p.x} ${p.y}`} fill="none" stroke={stroke.color} strokeWidth={segWidth} strokeLinecap="round" strokeLinejoin="round" />; })}</g>;
+  const paint = paintStroke;
+  // The hover ring: the brush's width at a medium press, on screen (the eraser: its reach).
+  const ring = tool === 'eraser' ? 12 / scale : (brushWidth({ tool: tool as Stroke['tool'], size: size / scale }, { x: 0, y: 0, pressure: 0.5, t: 0 }, { x: 4, y: 0, pressure: 0.5, t: 16 }, 4, 9) ?? size / scale) / 2;
   const draftOnTop = drafts.length > 0 && !stack.layers.some((layer) => layer.id === shownLayers.active); // drawing on a hidden layer
-  return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${pageWidth} ${pageHeight}`} width={width} height={height} aria-label="Page drawing layer" onContextMenu={(event) => { if (tool !== 'select') event.preventDefault(); }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+  return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${pageWidth} ${pageHeight}`} width={width} height={height} aria-label="Page drawing layer" onContextMenu={(event) => { if (tool !== 'select') event.preventDefault(); }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setHover(null)}>
     {stack.background && <rect className="layer-background" x="0" y="0" width={pageWidth} height={pageHeight} fill={stack.background.color} opacity={stack.background.opacity < 1 ? stack.background.opacity : undefined} />}
     {stack.layers.map((layer) => {
       const url = layer.photo && urls[layer.photo.id];
@@ -197,5 +221,6 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
       </g>;
     })}
     {draftOnTop && drafts.map(paint)}
+    {hover && tool !== 'select' && <circle className="brush-hover" cx={hover.x} cy={hover.y} r={Math.max(1.5 / scale, ring)} />}
   </svg>;
 }

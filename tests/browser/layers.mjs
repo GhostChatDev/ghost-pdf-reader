@@ -26,6 +26,7 @@ try {
   await page.locator('input[type=file]').first().setInputFiles({ name: 'art.png', mimeType: 'image/png', buffer: picture });
   await page.locator('svg.drawing-layer').first().waitFor();
   await page.getByRole('button', { name: 'Draw', exact: true }).click(); // the drawing tools show while drawing (30 Nov 2026)
+  { const layersButton = page.getByRole('button', { name: 'Layers', exact: true }); if ((await layersButton.getAttribute('aria-expanded')) === 'false') await layersButton.click(); } // the layer list opens from its button (closed at first, like Procreate)
   await page.getByRole('button', { name: 'Pen', exact: true }).click();
   await draw(0);
   assert.equal(await strokes(), 1, 'a stroke on Layer 1');
@@ -42,6 +43,7 @@ try {
   await page.locator('.file-list .file-open', { hasText: 'art.png' }).click();
   await page.locator('svg.drawing-layer').first().waitFor();
   await page.getByRole('button', { name: 'Draw', exact: true }).click();
+  { const layersButton = page.getByRole('button', { name: 'Layers', exact: true }); if ((await layersButton.getAttribute('aria-expanded')) === 'false') await layersButton.click(); }
   await page.getByRole('button', { name: 'Draw on Layer 2' }).waitFor();
   assert.equal(await strokes(), 2, 'both layers and their strokes are still there after a reload');
   page.once('dialog', (d) => d.accept());

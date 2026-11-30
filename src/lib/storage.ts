@@ -61,10 +61,13 @@ export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): Record<
 }
 
 
-export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note';
+// The classic tools, then PipReader's own brushes (lib/brushes.ts).
+export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note' | 'fountain' | 'calligraphy' | 'watercolor' | 'crayon' | 'airbrush' | 'monoline';
 export type PointerDevice = 'pen' | 'mouse' | 'touch';
-export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice };
-export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */;
+// tilt: 0 a pen held upright, 1 flat on the page; azimuth: the way it leans (radians); t: when (ms). Kept where the pen
+// reports them (tilt and azimuth: S Pen, Apple Pencil): the brushes shade and turn their nib with them.
+export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice; tilt?: number; azimuth?: number; t?: number };
+export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note' | 'fountain' | 'calligraphy' | 'watercolor' | 'crayon' | 'airbrush' | 'monoline'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */;
   unit?: 'page' /* points and size in page units (the page at 100%, as the exports draw it); none: screen pixels at the zoom it was drawn at (before 30 Nov 2026) */ };
 
 // Lines kept the old way (screen pixels of the zoom they were drawn at) slid across the page at every zoom step. Pinned
@@ -157,6 +160,7 @@ export type DrawingPointerEventInput = {
   box?: { left: number; top: number; width: number; height: number };
   now?: number;
   buttons?: number; // PointerEvent.buttons: 2 the pen's side button, 32 its eraser end
+  tiltX?: number; tiltY?: number; altitudeAngle?: number; azimuthAngle?: number; // how the pen is held, where reported
 };
 
 export type DrawingEngineConfig = {
@@ -201,15 +205,30 @@ function toStrokePoint(ev: DrawingPointerEventInput, pType: PointerDevice, width
   const safeW = box.width || width || 1;
   const safeH = box.height || height || 1;
   const pressure = pType === 'pen' && usePressure ? (ev.pressure > 0 ? ev.pressure : 0.5) : 0.5;
-  return {
+  const point: StrokePoint = {
     x: (ev.clientX - box.left) * width / safeW,
     y: (ev.clientY - box.top) * height / safeH,
     pressure,
     pointerType: pType,
+    t: Math.round(ev.now ?? Date.now()),
   };
+  if (pType === 'pen') Object.assign(point, penAngle(ev));
+  return point;
 }
 
 // The eraser's reach: 12 screen pixels (hitRadius, in page units, from the drawing layer), or the line's own width.
+// How the pen is held, from its tilt (degrees, each way) or else its altitude and azimuth (radians): nothing when it's
+// upright or the device doesn't say.
+function penAngle(ev: DrawingPointerEventInput): { tilt?: number; azimuth?: number } {
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const tx = ev.tiltX ?? 0, ty = ev.tiltY ?? 0;
+  if (tx || ty) return { tilt: r2(Math.min(1, Math.hypot(tx, ty) / 90)), azimuth: r2(Math.atan2(ty, tx)) };
+  if (typeof ev.altitudeAngle === 'number' && ev.altitudeAngle < Math.PI / 2 - 0.01) {
+    return { tilt: r2(1 - ev.altitudeAngle / (Math.PI / 2)), ...(typeof ev.azimuthAngle === 'number' ? { azimuth: r2(ev.azimuthAngle) } : {}) };
+  }
+  return {};
+}
+
 function nearStroke(p: StrokePoint, stroke: Stroke, reach = 12) {
   const radius = Math.max(reach, stroke.size);
   return stroke.points.some((item) => Math.hypot(item.x - p.x, item.y - p.y) <= radius);
