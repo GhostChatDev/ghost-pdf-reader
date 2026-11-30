@@ -11,6 +11,7 @@ import {
   handleDrawingPointerUp,
   liveMarks,
   strokeSegmentWidth,
+  toPageUnits,
 } from '../lib/storage';
 import type { DrawingEngineConfig, DrawingTool, PointerDevice, Stroke, StrokePoint } from '../lib/storage';
 export {
@@ -95,8 +96,11 @@ function LayersPanel({ layers, onLayers, onDelete, onAddPhoto }: { layers: Layer
 // The drawing switches from Settings (lib/settings.ts) that the engine reads; left out, each is on.
 export type DrawingSettings = Pick<DrawingEngineConfig, 'fingerDraws' | 'penOnlyAfterPen' | 'twoFingerMove' | 'twoFingerUndo' | 'pressure' | 'sideButtonErases'>;
 
-export function DrawingLayer({ width, height, tool, color, size, opacity, strokes, layers, onChange, onPinchZoom, onTwoFingerPan, settings, onUndo }: {
-  width: number; height: number; tool: DrawingTool; color: string; size: number; opacity: number; strokes: Stroke[]; layers?: Layers; onChange: (strokes: Stroke[]) => void;
+// width and height: the page on screen (pixels); pageWidth and pageHeight: the same page at 100% (page units). Lines are
+// kept in page units, so they stay on their spot of the page at every zoom (and the exports, which draw the page at
+// 100%, put them where they were drawn). The brush size is on screen while drawing, like Procreate: zoom in to draw finer.
+export function DrawingLayer({ width, height, pageWidth = width, pageHeight = height, tool, color, size, opacity, strokes, layers, onChange, onPinchZoom, onTwoFingerPan, settings, onUndo }: {
+  width: number; height: number; pageWidth?: number; pageHeight?: number; tool: DrawingTool; color: string; size: number; opacity: number; strokes: Stroke[]; layers?: Layers; onChange: (strokes: Stroke[]) => void;
   onPinchZoom?: (scaleRatio: number) => void; onTwoFingerPan?: (dx: number, dy: number) => void; settings?: DrawingSettings; onUndo?: () => void;
 }) {
   const [, setTick] = useState(0);
@@ -115,10 +119,15 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
     st.tap = null;
     setTick((t) => t + 1);
   }, [width, height, tool]);
+  const scale = pageWidth > 0 ? width / pageWidth : 1; // screen pixels per page unit: the zoom this page is drawn at
+  // Lines kept the old way (screen pixels) are pinned once into page units, where they show now.
+  useEffect(() => {
+    if (width > 0 && pageWidth > 0 && strokes.some((stroke) => stroke.unit !== 'page')) onChange(toPageUnits(strokes, scale));
+  }, [strokes, width, pageWidth]); // eslint-disable-line react-hooks/exhaustive-deps
   function getConfig(): DrawingEngineConfig {
     // Drawing and the eraser touch the layer you picked only (lib/layers.ts).
     const { strokes: mine, onActive } = drawOnActive(strokes, layers ?? defaultLayers());
-    return { width, height, tool, color, size, opacity, strokes: mine, onChange: (next: Stroke[]) => onChange(onActive(next)), onPinchZoom, onTwoFingerPan, onUndo, ...settings };
+    return { width: pageWidth, height: pageHeight, tool, color, size: size / scale, hitRadius: 12 / scale, opacity, strokes: mine, onChange: (next: Stroke[]) => onChange(onActive(next)), onPinchZoom, onTwoFingerPan, onUndo, ...settings };
   }
   // Two fingers (pinch and pan) are the page's gesture now (usePinchZoom: live, then sharp); here they only stop a stroke.
   function down(event: React.PointerEvent<SVGSVGElement>) {
@@ -175,13 +184,13 @@ export function DrawingLayer({ width, height, tool, color, size, opacity, stroke
   const urls = usePhotoUrls(photosOf(shownLayers));
   const paint = (stroke: Stroke) => stroke.tool === 'note' && stroke.points[0] ? <g key={stroke.id} transform={`translate(${stroke.points[0].x},${stroke.points[0].y})`}><rect width="140" height="54" rx="6" fill="#fff3b0" stroke={stroke.color} /><text x="8" y="22" fontSize="12" fill="#232726">{(stroke.noteText || '').slice(0, 22)}</text></g> : <g key={stroke.id} data-tool={stroke.tool} data-pointer-type={stroke.pointerType || 'mouse'} opacity={stroke.tool === 'highlighter' ? stroke.opacity * 0.42 : stroke.opacity} style={{ mixBlendMode: stroke.tool === 'highlighter' ? 'multiply' : 'normal' }}>{stroke.points.slice(1).map((p, index) => { const previous = stroke.points[index]; const middleX = (previous.x + p.x) / 2; const middleY = (previous.y + p.y) / 2; const segWidth = strokeSegmentWidth(stroke, previous, p); return <path key={index} d={`M ${previous.x} ${previous.y} Q ${previous.x} ${previous.y} ${middleX} ${middleY} T ${p.x} ${p.y}`} fill="none" stroke={stroke.color} strokeWidth={segWidth} strokeLinecap="round" strokeLinejoin="round" />; })}</g>;
   const draftOnTop = drafts.length > 0 && !stack.layers.some((layer) => layer.id === shownLayers.active); // drawing on a hidden layer
-  return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-label="Page drawing layer" onContextMenu={(event) => { if (tool !== 'select') event.preventDefault(); }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-    {stack.background && <rect className="layer-background" x="0" y="0" width={width} height={height} fill={stack.background.color} opacity={stack.background.opacity < 1 ? stack.background.opacity : undefined} />}
+  return <svg className={`drawing-layer tool-${tool}`} viewBox={`0 0 ${pageWidth} ${pageHeight}`} width={width} height={height} aria-label="Page drawing layer" onContextMenu={(event) => { if (tool !== 'select') event.preventDefault(); }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    {stack.background && <rect className="layer-background" x="0" y="0" width={pageWidth} height={pageHeight} fill={stack.background.color} opacity={stack.background.opacity < 1 ? stack.background.opacity : undefined} />}
     {stack.layers.map((layer) => {
       const url = layer.photo && urls[layer.photo.id];
-      const box = layer.photo && url ? fitInside(layer.photo.width, layer.photo.height, width, height) : null;
+      const box = layer.photo && url ? fitInside(layer.photo.width, layer.photo.height, pageWidth, pageHeight) : null;
       return <g key={layer.id} className="layer" data-layer={layer.id} opacity={layer.opacity < 1 ? layer.opacity : undefined}>
-        {layer.fill && <rect className="layer-fill" x="0" y="0" width={width} height={height} fill={layer.fill} />}
+        {layer.fill && <rect className="layer-fill" x="0" y="0" width={pageWidth} height={pageHeight} fill={layer.fill} />}
         {box && <image className="layer-photo" href={url} x={box.x} y={box.y} width={box.width} height={box.height} preserveAspectRatio="none" />}
         {layer.strokes.filter((stroke) => !erased.has(stroke.id)).map(paint)}
         {layer.id === shownLayers.active && drafts.map(paint)}
