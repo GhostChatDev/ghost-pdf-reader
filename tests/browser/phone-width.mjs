@@ -27,10 +27,12 @@ const page = await context.newPage();
 try {
   await page.goto(BASE);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'wide.pdf', mimeType: 'application/pdf', buffer: widePdf() });
-  await page.getByRole('button', { name: 'Save notes' }).waitFor();
+  await page.locator('.pdf-stage canvas').first().waitFor();
   await page.waitForTimeout(800);
   const reader = await page.evaluate(() => ({ width: innerWidth, page: document.documentElement.scrollWidth }));
   assert.ok(reader.page <= reader.width, `with a wide PDF open the page is ${reader.page} px wide on a ${reader.width} px screen`);
+  // On a phone, Save notes is under More (the owner's mockups, 30 Nov 2026).
+  await page.getByRole('button', { name: 'More reader actions' }).click();
   await page.getByRole('button', { name: 'Save notes' }).click();
   await page.waitForTimeout(500);
   const dialog = await page.evaluate(() => ({ scrollX, page: document.documentElement.scrollWidth, width: innerWidth }));

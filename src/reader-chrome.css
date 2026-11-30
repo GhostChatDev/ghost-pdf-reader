@@ -1,0 +1,217 @@
+/* The reader's bars, from the owner's mockups (30 Nov 2026): charcoal bars, the teal page pill and Ask Pip, the page
+   on warm ivory. Desktop: one charcoal row, then one slim row of page tools. Phones (under 900 px): two short charcoal
+   rows on top, a dock at the bottom, and the rest of the tools in sheets that rise above the dock. */
+.app-shell .reader-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 0;
+  background: #2D3130;
+  color: #fff;
+  /* No entrance animation: a transform left on the bar would pin the More sheet (position: fixed) inside it. */
+  animation: none;
+  transform: none;
+}
+
+.reader-bar-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.app-shell .reader-close,
+.app-shell .reader-more {
+  color: #fff;
+}
+
+.app-shell .reader-close:hover,
+.app-shell .reader-more:hover {
+  background: #3A3F3E;
+  color: #fff;
+}
+
+.reader-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reader-brand {
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.reader-sep {
+  color: #8C918F;
+  font-weight: 400;
+}
+
+.reader-doc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #E8E4DC;
+  font-weight: 500;
+}
+
+.reader-bar-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.reader-bar-nav .pip {
+  width: 40px;
+  height: 40px;
+}
+
+.app-shell .reader-bar .document-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  width: auto;
+}
+
+.app-shell .reader-more,
+.reader-dock {
+  display: none;
+}
+
+@keyframes reader-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (max-width: 899px) {
+  .is-reading .topbar {
+    display: none; /* the page gets the room; ✕ goes back to the library */
+  }
+
+  .app-shell .reader-bar {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: max(6px, env(safe-area-inset-top)) 8px 0;
+  }
+
+  .reader-bar-title {
+    flex-basis: 100%;
+  }
+
+  .app-shell .reader-more {
+    display: inline-grid;
+    margin-left: auto;
+  }
+
+  .reader-bar-nav {
+    flex-basis: calc(100% + 16px);
+    justify-content: center;
+    margin: 6px -8px 0;
+    padding: 6px 8px 8px;
+    background: #262A29;
+  }
+
+  .desktop-only {
+    display: none !important;
+  }
+
+  /* More and Pages: sheets above the dock. */
+  .app-shell .reader-bar .document-actions,
+  .app-shell .page-toolbar {
+    display: none;
+  }
+
+  .app-shell .reader-bar .document-actions.is-open,
+  .app-shell .page-toolbar.is-open {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+    z-index: 45;
+    border-radius: 18px;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+    animation: reader-sheet-up 0.2s ease-out;
+  }
+
+  .app-shell .reader-bar .document-actions.is-open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px;
+    background: #2D3130;
+  }
+
+  .app-shell .page-toolbar.selection-bar {
+    display: flex; /* Copy / Share, while text is selected */
+  }
+
+  .app-shell .page-toolbar.is-open {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .reader-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 44;
+    display: flex;
+    justify-content: space-around;
+    padding: 6px;
+    border-radius: 20px;
+    background: #2D3130;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  }
+
+  .reader-dock button {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 64px;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: #D8D4CC;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .reader-dock button[aria-pressed="true"] {
+    background: var(--aqua);
+    color: #fff;
+  }
+
+  .is-reading .reader-area {
+    padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+  }
+
+  .is-reading .read-aloud {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+  }
+
+  .is-fullscreen .reader-dock {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .reader-bar .document-actions.is-open,
+  .app-shell .page-toolbar.is-open {
+    animation: none;
+  }
+}
