@@ -1,0 +1,23 @@
+name: Library persistence browser test
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - name: Install Chromium for the browser test
+        run: npm install --no-save playwright@1.58.2 && npx playwright install --with-deps chromium
+      - name: Library survives reload; removing deletes it
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+          node tests/browser/library-persistence.mjs
