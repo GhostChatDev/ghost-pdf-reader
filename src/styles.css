@@ -97,3 +97,15 @@ html[data-theme="dark"] .layer-note{background:#3A2422;color:#F6C9C2}
 .is-fullscreen .pdf-stage{margin:0 auto 16px}
 .fullscreen-bar{position:fixed;right:14px;bottom:14px;z-index:70;display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 8px 24px #0002;opacity:.92}
 .fullscreen-bar:hover{opacity:1}
+
+/* The drawing tools on a phone leave room to draw (review, 30 Nov 2026): the layer list opens from its Layers button,
+   and the two save buttons share one row. */
+.layers-toggle{gap:6px}
+.layers-toggle svg:last-child{transition:transform .15s ease}
+.layers-toggle.is-open svg:last-child{transform:rotate(180deg)}
+.export-buttons{display:flex;flex-direction:column;gap:8px}
+@media (max-width:760px){
+  .export-actions{margin-top:8px;padding:0 20px}
+  .export-buttons{flex:1 1 100%;flex-direction:row}
+  .export-buttons .button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.2}
+}

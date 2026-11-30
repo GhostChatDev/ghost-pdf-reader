@@ -64,12 +64,12 @@ export default function ExportMarkedPage({ document, page, rotation, strokes, la
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div className="export-buttons">
       <button className="button quiet" type="button" onClick={() => void downloadPng()} disabled={busy || !document.pdf}>
-        {busy ? 'Preparing…' : 'Export current page as PNG'}
+        {busy ? 'Preparing…' : 'Save page as PNG'}
       </button>
       <button className="button quiet" type="button" onClick={() => void downloadFlattenedPdf()} disabled={busy || !document.pdf}>
-        {busy ? 'Preparing…' : 'Export flattened PDF (all pages, annotations baked in)'}
+        {busy ? 'Preparing…' : 'Save PDF with drawings'}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, ImagePlus, MousePointer2, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, ImagePlus, Layers3, MousePointer2, Plus, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { BACKGROUND, addLayer, backgroundOf, defaultLayers, drawOnActive, fitInside, layerStack, moveLayer, opacityOf, photosOf, renameLayer, setActive, setBackground, setFill, setOpacity, toggleLayer, type Layers } from '../lib/layers';
 import { usePhotoUrls } from '../lib/layer-photos';
 import { scrollPageBy } from './usePinchZoom';
@@ -29,6 +29,9 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
   layers?: Layers; onLayers?: (layers: Layers) => void; onDeleteLayer?: (id: string) => void;
   onAddPhoto?: (file: File) => Promise<string>; // '' when added, else a short message
 }) {
+  // The layer list waits behind a Layers button, like Procreate: closed on a phone, where it filled the screen and left
+  // no page to draw on; open on an iPad or a Mac, where there's room.
+  const [layersOpen, setLayersOpen] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 900px)').matches);
   const tools = [{ id: 'select' as const, label: 'Select text', Icon: MousePointer2 }, { id: 'pen' as const, label: 'Pen', Icon: Brush }, { id: 'pencil' as const, label: 'Pencil', Icon: Brush }, { id: 'marker' as const, label: 'Marker', Icon: Highlighter }, { id: 'highlighter' as const, label: 'Highlighter', Icon: Highlighter }, { id: 'note' as const, label: 'Sticky note', Icon: Brush }, { id: 'eraser' as const, label: 'Eraser', Icon: Eraser }];
   return <div className="drawing-toolbar" aria-label="Drawing tools">
     <div className="drawing-tools">{tools.map(({ id, label, Icon }) => <button key={id} className={`icon-button ${tool === id ? 'active' : ''}`} aria-label={label} aria-pressed={tool === id} title={label} onClick={() => onTool(id)}><Icon size={18} /></button>)}</div>
@@ -36,7 +39,8 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
     <label className="drawing-range">Size <input aria-label="Brush size" type="range" min="2" max="32" value={size} onChange={(event) => onSize(Number(event.target.value))} /><output>{size}</output></label>
     <label className="drawing-range">Opacity <input aria-label="Brush opacity" type="range" min="10" max="100" value={Math.round(opacity * 100)} onChange={(event) => onOpacity(Number(event.target.value) / 100)} /><output>{Math.round(opacity * 100)}%</output></label>
     <div className="drawing-history"><button className="icon-button" aria-label="Undo drawing" title="Undo" disabled={!canUndo} onClick={onUndo}><Undo2 size={18} /></button><button className="icon-button" aria-label="Redo drawing" title="Redo" disabled={!canRedo} onClick={onRedo}><Redo2 size={18} /></button><button className="icon-button" aria-label="Clear page drawing" title="Clear page drawing" disabled={!hasStrokes} onClick={onClear}><Trash2 size={18} /></button></div>
-    {layers && onLayers && <LayersPanel layers={layers} onLayers={onLayers} onDelete={onDeleteLayer} onAddPhoto={onAddPhoto} />}
+    {layers && onLayers && <button className={`button quiet layers-toggle ${layersOpen ? 'is-open' : ''}`} aria-label="Layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}><Layers3 size={17} />Layers<ChevronDown size={15} aria-hidden="true" /></button>}
+    {layers && onLayers && layersOpen && <LayersPanel layers={layers} onLayers={onLayers} onDelete={onDeleteLayer} onAddPhoto={onAddPhoto} />}
   </div>;
 }
 

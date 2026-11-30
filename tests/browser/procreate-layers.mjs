@@ -49,10 +49,10 @@ async function exported(page, button) {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).click()]);
   return readFile(await download.path());
 }
-const exportPng = async (page) => pixels(await exported(page, 'Export current page as PNG'));
+const exportPng = async (page) => pixels(await exported(page, 'Save page as PNG'));
 // The flattened PDF is each page as one JPEG (ExportMarkedPage buildFlattenedPdf): the first image's bytes, decoded.
 async function exportPdfPage(page) {
-  const pdf = await exported(page, /Export flattened PDF/);
+  const pdf = await exported(page, /Save PDF with drawings/);
   const start = pdf.indexOf('stream\n', pdf.indexOf('/Subtype /Image')) + 'stream\n'.length;
   return pixels(pdf.subarray(start, pdf.indexOf('\nendstream', start)));
 }
@@ -178,6 +178,13 @@ try {
   await phone.addInitScript(() => { try { localStorage.setItem('pipreader.introSeen', '1'); } catch { /* ignore */ } });
   const p2 = await phone.newPage();
   await open(p2);
+  // Draw open on a phone leaves room to draw: the layer list waits behind a Layers button (like Procreate), and the
+  // two save buttons share one row (review, 30 Nov 2026: the tools filled the screen and the page started at 700 px).
+  const pageTop = await p2.evaluate(() => Math.round(document.querySelector('.pdf-stage').getBoundingClientRect().top));
+  assert.ok(pageTop < 844 * 0.6, `phone: with Draw open the page starts high enough to draw on (${pageTop}px)`);
+  const layersButton = p2.getByRole('button', { name: 'Layers', exact: true });
+  assert.equal(await layersButton.getAttribute('aria-expanded'), 'false', 'phone: the layer list starts closed');
+  await layersButton.click();
   await p2.locator('.drawing-layers input[type=file]').setInputFiles({ name: 'beach.png', mimeType: 'image/png', buffer: photo });
   await p2.getByRole('button', { name: 'Background colour' }).click();
   await p2.getByRole('button', { name: 'Fill Layer 1' }).click();
