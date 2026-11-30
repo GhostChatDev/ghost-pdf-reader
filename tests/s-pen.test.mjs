@@ -52,3 +52,19 @@ test('once a pen has touched the page, one finger moves the page instead of draw
   assert.ok(moved.scroll && moved.scroll.dy < 0, 'the finger moves the page');
   assert.equal(penMemory.seen, true, 'remembered for this visit, across pages and tools');
 });
+
+// Review, 30 Nov 2026: a pen hovering just above the screen (S Pen, Apple Pencil: moves with no pressure, no button)
+// kept pushing back the moment fingers count again, so a finger drag did nothing. Only a pen touching counts.
+test('a hovering pen never stops a finger from moving the page', () => {
+  const s = setup();
+  s.line('pen', [50, 200], [200, 200], {}, 2, 2000);
+  for (let t = 9000; t <= 9400; t += 100) handleDrawingPointerMove(s.state, { pointerId: 2, pointerType: 'pen', pressure: 0, buttons: 0, clientX: 120, clientY: 300, box: { left: 0, top: 0, width: 400, height: 600 }, now: t }, s.cfg);
+  const [moved] = s.line('touch', [100, 400], [100, 300], {}, 3, 9500);
+  assert.ok(moved.scroll && moved.scroll.dy < 0, 'the finger moves the page while the pen hovers');
+});
+
+test('the side button never opens the browser menu on the drawing layer while drawing', async () => {
+  const { readFileSync } = await import('node:fs');
+  const tools = readFileSync('src/components/DrawingTools.tsx', 'utf8');
+  assert.match(tools, /onContextMenu=\{\(event\) => \{ if \(tool !== 'select'\) event\.preventDefault\(\); \}\}/);
+});
