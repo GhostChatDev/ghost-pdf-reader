@@ -1,0 +1,431 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7EF19294613D3AAEE85EE658 /* WebAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */; };
+		8894759B587F9A9BF5C00A90 /* Web in Resources */ = {isa = PBXBuildFile; fileRef = 2476BAC22B9B1E4B6CB84CBC /* Web */; };
+		88CD706FA7E6F373B24D69EE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC04513E0ADFBD355493B247 /* Assets.xcassets */; };
+		91758BA13BC6E639FDAA4A1A /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */; };
+		9D04F0A67F07DE16ABECB76B /* Web in Resources */ = {isa = PBXBuildFile; fileRef = 2476BAC22B9B1E4B6CB84CBC /* Web */; };
+		C3D71426162B853B0E883CDA /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */; };
+		D214E6728C282A5275B59AC5 /* PipReaderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */; };
+		D43AE2EFC5411FA39B66AE9E /* PipReaderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */; };
+		EB016D2DBFC7240E6C3357B8 /* WebAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */; };
+		EBAA569A0FCE3123F44D1F69 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC04513E0ADFBD355493B247 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
+		2476BAC22B9B1E4B6CB84CBC /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Web; sourceTree = SOURCE_ROOT; };
+		32E3B236B4F15B0C847BECA4 /* PipReader-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PipReader-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipReaderApp.swift; sourceTree = "<group>"; };
+		5F45E1F00AD5F2EF553B5656 /* PipReader-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "PipReader-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAssets.swift; sourceTree = "<group>"; };
+		CC04513E0ADFBD355493B247 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		79C7064267F68D57D31E3AB5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F45E1F00AD5F2EF553B5656 /* PipReader-iOS.app */,
+				32E3B236B4F15B0C847BECA4 /* PipReader-macOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		94EC2381D22144E100CA807E = {
+			isa = PBXGroup;
+			children = (
+				2476BAC22B9B1E4B6CB84CBC /* Web */,
+				CFAA53D850E77847627501B5 /* Shared */,
+				79C7064267F68D57D31E3AB5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CFAA53D850E77847627501B5 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				CC04513E0ADFBD355493B247 /* Assets.xcassets */,
+				451ECD0E612AD7A3992A0ED3 /* PipReaderApp.swift */,
+				0024B3F34F1AEBE4A52934F8 /* ReaderView.swift */,
+				81FFAA2F1164E6326EA6FF80 /* WebAssets.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8AB2D9A01D239D62716E59F1 /* PipReader-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8BB52E22D318EAEF214A86A7 /* Build configuration list for PBXNativeTarget "PipReader-iOS" */;
+			buildPhases = (
+				EAFD7643A5D62FB22DEA4969 /* Sources */,
+				10DD9CC746C8DEC44FA6A3C1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "PipReader-iOS";
+			packageProductDependencies = (
+			);
+			productName = "PipReader-iOS";
+			productReference = 5F45E1F00AD5F2EF553B5656 /* PipReader-iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CA6F6A8B4C0E98F543816D6B /* PipReader-macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 98CECB9541BB04141AF5B1D8 /* Build configuration list for PBXNativeTarget "PipReader-macOS" */;
+			buildPhases = (
+				EE3F832E8854F6F9A4CF109A /* Sources */,
+				FB0FD827295E34BA080BBC7E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "PipReader-macOS";
+			packageProductDependencies = (
+			);
+			productName = "PipReader-macOS";
+			productReference = 32E3B236B4F15B0C847BECA4 /* PipReader-macOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E60C6D0817DA199DD8F36A76 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					8AB2D9A01D239D62716E59F1 = {
+						ProvisioningStyle = Automatic;
+					};
+					CA6F6A8B4C0E98F543816D6B = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = DBBB1AAE026915B5B4E487CF /* Build configuration list for PBXProject "PipReader" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 94EC2381D22144E100CA807E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 79C7064267F68D57D31E3AB5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8AB2D9A01D239D62716E59F1 /* PipReader-iOS */,
+				CA6F6A8B4C0E98F543816D6B /* PipReader-macOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		10DD9CC746C8DEC44FA6A3C1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				88CD706FA7E6F373B24D69EE /* Assets.xcassets in Resources */,
+				9D04F0A67F07DE16ABECB76B /* Web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB0FD827295E34BA080BBC7E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EBAA569A0FCE3123F44D1F69 /* Assets.xcassets in Resources */,
+				8894759B587F9A9BF5C00A90 /* Web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EAFD7643A5D62FB22DEA4969 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D43AE2EFC5411FA39B66AE9E /* PipReaderApp.swift in Sources */,
+				91758BA13BC6E639FDAA4A1A /* ReaderView.swift in Sources */,
+				7EF19294613D3AAEE85EE658 /* WebAssets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE3F832E8854F6F9A4CF109A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D214E6728C282A5275B59AC5 /* PipReaderApp.swift in Sources */,
+				C3D71426162B853B0E883CDA /* ReaderView.swift in Sources */,
+				EB016D2DBFC7240E6C3357B8 /* WebAssets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		15907106A7E87E6FF4193E24 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = macOS/PipReader.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Generated/Info-macOS.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PipReader;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.ghostchat.pipreader;
+				PRODUCT_NAME = PipReader;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.10;
+			};
+			name = Release;
+		};
+		27F605BAC745D0166DE3607C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Generated/Info-iOS.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PipReader;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.ghostchat.pipreader;
+				PRODUCT_NAME = PipReader;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		344E3882D525FEE0B5C415AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Generated/Info-iOS.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PipReader;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.ghostchat.pipreader;
+				PRODUCT_NAME = PipReader;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		9DCDD41B2FA3FE0CFBCECFC6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		9DD960DFCC4EEEA5DC0524E2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = macOS/PipReader.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Generated/Info-macOS.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PipReader;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.ghostchat.pipreader;
+				PRODUCT_NAME = PipReader;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.10;
+			};
+			name = Debug;
+		};
+		AB7BEEC16C4C5D3BB46DC310 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8BB52E22D318EAEF214A86A7 /* Build configuration list for PBXNativeTarget "PipReader-iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27F605BAC745D0166DE3607C /* Debug */,
+				344E3882D525FEE0B5C415AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		98CECB9541BB04141AF5B1D8 /* Build configuration list for PBXNativeTarget "PipReader-macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9DD960DFCC4EEEA5DC0524E2 /* Debug */,
+				15907106A7E87E6FF4193E24 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DBBB1AAE026915B5B4E487CF /* Build configuration list for PBXProject "PipReader" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB7BEEC16C4C5D3BB46DC310 /* Debug */,
+				9DCDD41B2FA3FE0CFBCECFC6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E60C6D0817DA199DD8F36A76 /* Project object */;
+}

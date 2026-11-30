@@ -1,0 +1,77 @@
+# PipReader for iPhone, iPad and Mac (29 Nov 2026). The same PipReader as the website, built into the app (Web/, made
+# by build-web.sh from the repository's own `npm run build`), so it works offline and files never leave the device.
+# Generate the Xcode project with `xcodegen generate` (build-web.sh does both).
+name: PipReader
+options:
+  bundleIdPrefix: tech.ghostchat
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settingGroups:
+  common:
+    PRODUCT_NAME: PipReader
+    PRODUCT_BUNDLE_IDENTIFIER: tech.ghostchat.pipreader
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: PipReader
+    INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.10"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  PipReader-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: Web
+        type: folder
+        buildPhase: resources
+    info:
+      path: Generated/Info-iOS.plist
+      properties:
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        # Exports ("Save notes", marked pages, flattened PDFs) are kept in the app's folder, visible in the Files app.
+        UIFileSharingEnabled: true
+        # The page's file button offers Take Photo (a picture of a page): iOS needs this line or it closes the app.
+        NSCameraUsageDescription: Take a picture of a page to read it in PipReader. It stays on this device.
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      groups: [common]
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+  PipReader-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: Shared
+      - path: Web
+        type: folder
+        buildPhase: resources
+    info:
+      path: Generated/Info-macOS.plist
+    entitlements:
+      path: macOS/PipReader.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # Opening a document the person picks, and saving exports to Downloads.
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.downloads.read-write: true
+        # "Open link": a PDF from a web address the person types.
+        com.apple.security.network.client: true
+        com.apple.security.print: true
+    settings:
+      groups: [common]
+schemes:
+  PipReader-iOS:
+    build:
+      targets:
+        PipReader-iOS: all
+  PipReader-macOS:
+    build:
+      targets:
+        PipReader-macOS: all

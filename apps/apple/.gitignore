@@ -1,0 +1,7 @@
+# Made by build-web.sh from the website (npm run build), and Xcode's own output.
+Web/
+Generated/
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
