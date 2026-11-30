@@ -12,13 +12,13 @@ test('only Ghost Chat (and local tests) count as the host, and only its own answ
   assert.match(bridge, /\^https:\\\/\\\/\(www\\\.\)\?ghostchat\\\.tech\$/);
   assert.match(bridge, /if \(event\.origin !== host \|\| event\.source !== window\.parent\) return;/);
   assert.match(bridge, /data\.id !== id/);
-  assert.match(bridge, /window\.parent\.postMessage\(\{ type: 'pipreader:ask', id, question: question\.slice\(0, 4000\), chunks \}, host\)/, 'sent only to the Ghost Chat page');
+  assert.match(bridge, /window\.parent\.postMessage\(\{ type: 'pipreader:ask', id, task, question: question\.slice\(0, 4000\), chunks \}, host\)/, 'sent only to the Ghost Chat page, with the task (Ghost Chat decides free or paid)');
   assert.doesNotMatch(bridge, /localStorage|privy|token/i, 'never touches Ghost Chat sign-ins');
   assert.match(bridge, /'timeout'/, 'never waits forever');
 });
 
 test('the panel asks through Ghost Chat when inside it, and says what to do for each Ghost Chat answer', () => {
-  assert.match(panel, /if \(host\) return askThroughGhostChat\(host, prompt, excerpts, abort\.signal\);/);
+  assert.match(panel, /if \(host\) return askThroughGhostChat\(host, prompt, excerpts, abort\.signal, task, setMeta\);/);
   assert.match(panel, /Sign in to Ghost Chat/);
   assert.match(panel, /Open Ghost Chat Wallet/);
   assert.match(panel, /paid from your Ghost Chat balance/);
@@ -54,6 +54,29 @@ test('Cancel tells Ghost Chat to stop that question; an answered question is nev
     assert.equal(await answered, 'The dean (page 2).');
     second.abort();
     assert.equal(posted.length, 3, 'nothing to stop once answered');
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+// The owner, 29 Nov 2026: 10 free light questions a day; heavy tasks use the balance, or a short free preview without it.
+test('the free count and a free preview come back with the answer; used-up free questions say what to do', async () => {
+  const host = 'https://ghostchat.tech';
+  const posted = [];
+  const listeners = new Set();
+  globalThis.window = { parent: { postMessage: (message) => posted.push(message) }, addEventListener: (_t, l) => listeners.add(l), removeEventListener: (_t, l) => listeners.delete(l) };
+  try {
+    const { askThroughGhostChat, ghostChatMessage } = await import('../src/lib/ghostchat.ts');
+    let meta = null;
+    const asked = askThroughGhostChat(host, 'Make flashcards', [{ page: 1, text: 'Cells divide by mitosis.' }], new AbortController().signal, 'flashcards', (m) => { meta = m; });
+    const sent = posted.at(-1);
+    assert.equal(sent.task, 'flashcards');
+    for (const l of listeners) l({ origin: host, source: globalThis.window.parent, data: { type: 'pipreader:answer', id: sent.id, ok: true, answer: 'Q: How do cells divide? A: Mitosis (page 1).', costMicros: '0', billing: 'free', freeLeft: 6, preview: true } });
+    assert.match(await asked, /Mitosis/);
+    assert.deepEqual(meta, { billing: 'free', freeLeft: 6, preview: true });
+    const used = ghostChatMessage('free_limit');
+    assert.match(used.text, /10 free/);
+    assert.equal(used.action, 'add-funds');
   } finally {
     delete globalThis.window;
   }

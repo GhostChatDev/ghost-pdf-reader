@@ -24,14 +24,21 @@ export class GhostChatError extends Error {
 
 // One question through Ghost Chat. Only Ghost Chat's own answer to this question's id counts. Cancel (or closing the
 // panel) stops waiting and tells the Ghost Chat page to stop that question's request, which Ghost Chat then refunds.
-export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal): Promise<string> {
+// What Ghost Chat says about an answer: free (and how many free questions are left today, and whether it was a short
+// free preview of a heavy task) or paid from the balance.
+export type AnswerMeta = { billing?: string; freeLeft?: number; preview?: boolean };
+export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal, task: string = 'ask', onMeta?: (meta: AnswerMeta) => void): Promise<string> {
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== host || event.source !== window.parent) return;
-      const data = event.data as { type?: string; id?: string; ok?: boolean; answer?: unknown; error?: string } | null;
+      const data = event.data as { type?: string; id?: string; ok?: boolean; answer?: unknown; error?: string; billing?: unknown; freeLeft?: unknown; preview?: unknown } | null;
       if (data?.type !== 'pipreader:answer' || data.id !== id) return;
-      done(() => (data.ok && typeof data.answer === 'string' ? resolve(data.answer) : reject(new GhostChatError(data.error || 'failed'))));
+      done(() => {
+        if (!(data.ok && typeof data.answer === 'string')) return reject(new GhostChatError(data.error || 'failed'));
+        onMeta?.({ ...(typeof data.billing === 'string' ? { billing: data.billing } : {}), ...(typeof data.freeLeft === 'number' ? { freeLeft: data.freeLeft } : {}), ...(data.preview === true ? { preview: true } : {}) });
+        resolve(data.answer);
+      });
     };
     const onAbort = () => done(() => {
       window.parent.postMessage({ type: 'pipreader:cancel', id }, host);
@@ -46,7 +53,7 @@ export function askThroughGhostChat(host: string, question: string, chunks: Chun
     }
     window.addEventListener('message', onMessage);
     signal.addEventListener('abort', onAbort, { once: true });
-    window.parent.postMessage({ type: 'pipreader:ask', id, question: question.slice(0, 4000), chunks }, host);
+    window.parent.postMessage({ type: 'pipreader:ask', id, task, question: question.slice(0, 4000), chunks }, host);
   });
 }
 
@@ -58,6 +65,7 @@ export function askGhostChat(host: string, kind: 'sign-in' | 'add-funds'): void 
 // What to tell the person for each of Ghost Chat's error codes, and which button helps.
 export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds' } {
   if (code === 'sign_in') return { text: 'Sign in to Ghost Chat to use AI. Reading stays free.', action: 'sign-in' };
+  if (code === 'free_limit') return { text: 'Today’s 10 free questions are used. Add credit to your Ghost Chat balance to keep asking, or come back tomorrow.', action: 'add-funds' };
   if (code === 'deposit_required' || code === 'insufficient_balance' || code === 'balance_low') return { text: 'Add funds to your Ghost Chat balance to ask. An answer usually costs a few cents.', action: 'add-funds' };
   if (code.startsWith('spend_limit')) return { text: 'Your Ghost Chat spend limit was reached. You can change it in Ghost Chat’s Wallet.', action: 'add-funds' };
   if (code === 'rate_limited') return { text: 'Too many questions at once. Try again in a minute.' };
