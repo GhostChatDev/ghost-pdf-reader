@@ -51,10 +51,10 @@ export default function App() {
   const [panel, setPanel] = useState<Panel>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  // The library like Claude's chat list (the owner, 30 Nov 2026): ☰ opens it as a drawer on a phone; on a wide screen
-  // (iPad, Mac) ☰ folds the sidebar away and back, remembered on the device.
+  // The library like Claude's chat list (the owner, 30 Nov 2026): ☰ opens it as a drawer on a phone; where it fits beside
+  // the page (an iPad, also in portrait, and a Mac) ☰ folds the sidebar away and back, remembered on the device.
   const [libraryHidden, setLibraryHidden] = useState(() => { try { return localStorage.getItem('pipreader.libraryHidden') === '1'; } catch { return false; } });
-  const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches;
+  const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches;
   const toggleLibrary = () => {
     if (!wide()) { setLibraryOpen((open) => !open); return; }
     setLibraryHidden((hidden) => { try { localStorage.setItem('pipreader.libraryHidden', hidden ? '0' : '1'); } catch { /* storage off: for now */ } return !hidden; });
