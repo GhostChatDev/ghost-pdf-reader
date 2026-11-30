@@ -24,6 +24,10 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
   overlay?: React.ReactNode;
 };
 
+// Which fit each document already had: kept outside the page, so a page drawn again (the continuous view lets far pages
+// go and draws them again) never fits again and snaps the zoom back (review, 30 Nov 2026).
+const fittedTokens = new Map<string, number>();
+
 // Renders one PDF page: canvas + text layer + drawing layer.
 function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -66,15 +70,15 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
 
   // Fitted to the screen it's on (src/lib/fit.ts): when a file opens and when Fit is pressed. Waits for the first draw,
   // which gives the page's size: a file opened at 100% never got fitted before (a 2000 px picture on a phone).
-  const fitted = useRef(0);
   const fitNow = () => {
     if (!onFitZoom || !size_.width || !wrapRef.current) return;
     const area = { width: Math.max(160, wrapRef.current.clientWidth - 32), height: Math.max(200, window.innerHeight - 120) };
     onFitZoom(fitZoomFor({ width: size_.width / zoom, height: size_.height / zoom }, area, isPicture(document.file)));
   };
   useEffect(() => {
-    if (!onFitZoom || !fitToken || fitted.current === fitToken || !size_.width || !wrapRef.current) return;
-    fitted.current = fitToken;
+    const key = document.instanceId || document.id;
+    if (!onFitZoom || !fitToken || fittedTokens.get(key) === fitToken || !size_.width || !wrapRef.current) return;
+    fittedTokens.set(key, fitToken);
     fitNow();
   }, [fitToken, size_.width, size_.height]);
   // Pinch, trackpad pinch: Procreate-style zoom of the page and its drawing (usePinchZoom); a quick pinch in fits.
@@ -121,21 +125,25 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
 // Continuous view: a page is drawn only while it's within about a screen and a half of what you see, and let go when
 // you scroll far away (4 GB phones: a 300-page book drew all 300 pages at once). Its place keeps its last height, so
 // the scroll never jumps.
-function NearScreen({ estimate, children }: { estimate: number; children: React.ReactNode }) {
+function NearScreen({ estimate, zoom, scroller, children }: { estimate: number; zoom: number; scroller: React.RefObject<HTMLDivElement | null>; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const height = useRef(estimate);
+  const measured = useRef<{ height: number; zoom: number } | null>(null); // its height when last drawn, and at what zoom
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
-    const watch = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting && el.offsetHeight) height.current = el.offsetHeight;
+    // Measured in the reader's own scroll box (the margin only counts there), from the newest report.
+    const watch = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (!entry.isIntersecting && el.offsetHeight) measured.current = { height: el.offsetHeight, zoom };
       setNear(entry.isIntersecting);
-    }, { rootMargin: '150% 0px' });
+    }, { root: scroller.current, rootMargin: '150% 0px' });
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
-  return <div ref={ref} style={near ? undefined : { minHeight: height.current }}>{near ? children : null}</div>;
+  }, [scroller, zoom]);
+  // Hidden, it keeps the room it took, scaled to the zoom now; never drawn yet, the room a page takes at this zoom.
+  const room = measured.current ? Math.round(measured.current.height * (zoom / measured.current.zoom)) : estimate;
+  return <div ref={ref} style={near ? undefined : { minHeight: room }}>{near ? children : null}</div>;
 }
 
 // Small canvas thumbnail for one page.
@@ -185,7 +193,7 @@ export default function PdfViewer(props: Props) {
         <div className="continuous-scroll" ref={continuousRef} style={{ overflowY: 'auto', maxHeight: '80vh' }}>
           {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
             <div key={p} data-page={p} id={`pdf-page-${p}`}>
-              <NearScreen estimate={Math.round(842 * pageProps.zoom) + 32}>
+              <NearScreen estimate={Math.round(842 * pageProps.zoom) + 32} zoom={pageProps.zoom} scroller={continuousRef}>
                 <PdfPage {...pageProps} document={document} page={p} fitToken={p === 1 ? fitToken : 0} onFitZoom={onFitZoom} />
               </NearScreen>
             </div>
