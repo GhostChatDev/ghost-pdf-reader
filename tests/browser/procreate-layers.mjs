@@ -162,8 +162,8 @@ try {
   assert.equal(await strokes(), 1, 'and the stroke on another layer');
 
   // Deleting the photo layer deletes the stored photo too.
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Delete beach' }).click();
+  await page.getByRole('button', { name: 'Delete layer', exact: true }).click(); // asked in the Layers panel, not the browser's box
   await page.waitForTimeout(300);
   assert.equal(await page.locator('svg.drawing-layer image').count(), 0);
   assert.equal((await photoRecords(page)).length, 0, 'its stored photo is deleted');

@@ -174,7 +174,7 @@ export type DrawingEngineConfig = {
   onChange: (strokes: Stroke[]) => void;
   onPinchZoom?: (scaleRatio: number) => void;
   onTwoFingerPan?: (dx: number, dy: number) => void;
-  promptNote?: () => string | null;
+  askNote?: (at: StrokePoint) => void; // the note tool: open PipReader's own note box for a note here (noteStroke makes it)
   onUndo?: () => void; // a two-finger tap
   hitRadius?: number; // the eraser's reach in page units (12 screen pixels at the zoom shown)
   // Settings (lib/settings.ts). Left out: on, as PipReader always worked.
@@ -247,6 +247,13 @@ function newDraft(tool: DrawingTool, p: StrokePoint, pType: PointerDevice, cfg: 
   return { id: crypto.randomUUID(), tool: tool as Stroke['tool'], color: cfg.color, size: baseSize, opacity: tool === 'pencil' ? cfg.opacity * 0.7 : cfg.opacity, points: [p], pointerType: pType, unit: 'page' };
 }
 
+// A sticky note at `at` saying `text` (trimmed), in the picked colour; none for a blank one (Cancel leaves nothing).
+export function noteStroke(at: StrokePoint, text: string, look: Pick<Stroke, 'color' | 'size' | 'opacity'>): Stroke | null {
+  const noteText = text.trim();
+  if (!noteText) return null;
+  return { id: crypto.randomUUID(), tool: 'note', color: look.color, size: look.size, opacity: look.opacity, points: [at], noteText, pointerType: at.pointerType, unit: 'page' };
+}
+
 export function handleDrawingPointerDown(
   state: DrawingEngineState,
   ev: DrawingPointerEventInput,
@@ -300,12 +307,10 @@ export function handleDrawingPointerDown(
   if (tool === 'eraser') {
     state.erased = new Set(cfg.strokes.filter((s) => nearStroke(p, s, cfg.hitRadius)).map((s) => s.id));
   } else if (tool === 'note') {
+    // Never the browser's prompt: in the Android app it said "The page at reader.ghostchat.tech says" (30 Nov 2026).
     state.drawing = false;
     state.activePointerId = null;
-    const text = cfg.promptNote ? cfg.promptNote() : (typeof window !== 'undefined' ? window.prompt('Sticky note text:') : null);
-    if (text && text.trim()) {
-      cfg.onChange([...cfg.strokes, { id: crypto.randomUUID(), tool: 'note', color: cfg.color, size: cfg.size, opacity: cfg.opacity, points: [p], noteText: text.trim(), pointerType: pType, unit: 'page' }]);
-    }
+    cfg.askNote?.(p);
   } else {
     state.draft = newDraft(tool, p, pType, cfg);
   }
