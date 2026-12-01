@@ -61,9 +61,14 @@ async function getOfficeText(file: File, extension: string) {
   }).join('\n\n');
 }
 
+// A document's id comes from its name, size and bytes: the same file opened again is found again (with its drawings).
+export async function documentIdOf(file: File): Promise<string> {
+  return `${file.name}:${file.size}:${documentKey(await file.arrayBuffer())}`;
+}
+
 export async function parseDocument(file: File, password?: string): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const id = `${file.name}:${file.size}:${documentKey(await file.arrayBuffer())}`;
+  const id = await documentIdOf(file);
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
   const isImage = imageExtensions.includes(extension);

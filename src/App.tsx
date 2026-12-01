@@ -23,7 +23,8 @@ import { useKeepAwake } from './components/useKeepAwake';
 import { loadSettings, saveSettings, type Settings } from './lib/settings';
 import { DrawingToolbar } from './components/DrawingTools';
 import type { DrawingTool, Stroke } from './components/DrawingTools';
-import { accept, EngineLoadError, fetchDocumentFromUrl, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
+import { accept, documentIdOf, EngineLoadError, fetchDocumentFromUrl, matchingPage, matchingSnippets, parseDocument } from './lib/documents';
+import { fileFromGhostChat, ghostChatHost, sayReady } from './lib/ghostchat';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
 import { DRAWINGS_STORAGE_KEY, loadDrawings, localSet, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
@@ -207,6 +208,38 @@ export default function App() {
       }).catch(() => { storedMeta.current.delete(doc.id); warnStorage(); });
     });
   }, [documents, opened, restored, warnStorage]);
+
+  // Files Ghost Chat hands over ("Open in PipReader"): taken only from the Ghost Chat page holding this frame, and opened
+  // once the library is back, so a file already in it opens with its drawings instead of being added twice.
+  const [handed, setHanded] = useState<File[]>([]);
+  useEffect(() => {
+    const host = ghostChatHost();
+    if (!host) return;
+    const onMessage = (event: MessageEvent) => {
+      const file = fileFromGhostChat(event, host, window.parent);
+      if (file) setHanded((files) => [...files, file]);
+    };
+    window.addEventListener('message', onMessage);
+    sayReady(host);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+  useEffect(() => {
+    if (!restored || !handed.length) return;
+    setHanded([]);
+    setShowIntro(false); // the file, not the welcome (it shows another time)
+    void openHanded(handed);
+  // Only when a file arrives or the library is back.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored, handed]);
+  async function openHanded(files: File[]) {
+    const fresh: File[] = [];
+    for (const file of files) {
+      const id = await documentIdOf(file);
+      if (documents.some((doc) => doc.id === id)) openDocument(id);
+      else fresh.push(file);
+    }
+    if (fresh.length) await importFiles(fresh);
+  }
 
   const active = documents.find((document) => document.id === activeId);
   // Per-document reading memory: switching files resumes the last page and restores bookmarks.
