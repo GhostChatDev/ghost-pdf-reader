@@ -101,7 +101,10 @@ export type DrawingEngineState = {
   touchPoints: Map<number, { clientX: number; clientY: number }>;
   pinchState: { dist: number; midX: number; midY: number } | null;
   isGesture: boolean;
-  strokeTool: DrawingTool | null; // this stroke's tool: the eraser while the pen's side button is held
+  strokeTool: DrawingTool | null; // this part of the stroke's tool: the eraser while the pen's side button is held
+  // The side button followed while the pen is down (pickTool): when this part began, whether a button change began it,
+  // and the page's lines once a part was kept mid-line (the drawing layer may not show them yet).
+  strokeAt: number; switched: boolean; kept: Stroke[] | null;
   // Two fingers draw (Settings, "two fingers move the page" off): each extra finger's own line or rubbing, and what
   // fingers already lifted left, kept until the last finger lifts (a two-finger tap then undoes instead).
   extra: Map<number, { draft: Stroke | null; erased: Set<string>; tool: DrawingTool }>;
@@ -115,10 +118,11 @@ export type DrawingEngineState = {
 export const penMemory = { seen: false };
 // The S Pen's side (barrel) button, or a pen turned to its eraser end: erase while it's held.
 const erasing = (buttons?: number) => Boolean(buttons && (buttons & 2 || buttons & 32));
+const SWITCH_MS = 150; // a pen part shorter than this, next to a button change, was never meant (a dab or a tail)
 
 export function createDrawingEngineState(): DrawingEngineState {
   return {
-    strokeTool: null,
+    strokeTool: null, strokeAt: 0, switched: false, kept: null,
     draft: null,
     erased: new Set(),
     drawing: false,
@@ -240,6 +244,7 @@ function cancelActiveStroke(state: DrawingEngineState) {
   state.draft = null;
   state.erased = new Set();
   state.strokeTool = null;
+  state.kept = null;
 }
 
 function newDraft(tool: DrawingTool, p: StrokePoint, pType: PointerDevice, cfg: DrawingEngineConfig): Stroke {
@@ -292,8 +297,11 @@ export function handleDrawingPointerDown(
     if (state.isGesture) return { prevented: false, captured: false };
     if (fingerMoves(cfg)) return { prevented: true, captured: true }; // a finger moves the page (handleDrawingPointerMove)
   }
-  const tool: DrawingTool = pType === 'pen' && cfg.sideButtonErases !== false && erasing(ev.buttons) ? 'eraser' : cfg.tool;
+  const tool = pickTool(pType, ev.buttons, cfg);
   state.strokeTool = tool;
+  state.strokeAt = now;
+  state.switched = false;
+  state.kept = null;
   state.drawing = true;
   state.activePointerId = ev.pointerId;
   const p = toStrokePoint(ev, pType, cfg.width, cfg.height, cfg.pressure !== false);
@@ -372,8 +380,10 @@ export function handleDrawingPointerMove(
   }
   if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return { prevented: false };
   const p = toStrokePoint(ev, pType, cfg.width, cfg.height, cfg.pressure !== false);
+  const tool = pickTool(pType, ev.buttons, cfg);
+  if (state.strokeTool && tool !== state.strokeTool) switchTool(state, tool, p, pType, cfg, now);
   if ((state.strokeTool ?? cfg.tool) === 'eraser') {
-    const hits = cfg.strokes.filter((s) => !state.erased.has(s.id) && nearStroke(p, s, cfg.hitRadius)).map((s) => s.id);
+    const hits = (state.kept ?? cfg.strokes).filter((s) => !state.erased.has(s.id) && nearStroke(p, s, cfg.hitRadius)).map((s) => s.id);
     if (hits.length) state.erased = new Set([...state.erased, ...hits]);
   } else if (state.draft) {
     state.draft = { ...state.draft, points: [...state.draft.points, p] };
@@ -435,14 +445,39 @@ export function handleDrawingPointerUp(
   if (!state.drawing || (state.activePointerId !== null && ev.pointerId !== state.activePointerId)) return;
   state.drawing = false;
   state.activePointerId = null;
+  const lines = state.kept ?? cfg.strokes;
+  const tail = state.switched && now - state.strokeAt < SWITCH_MS; // the button let go just before lifting
   if ((state.strokeTool ?? cfg.tool) === 'eraser') {
-    cfg.onChange(cfg.strokes.filter((s) => !state.erased.has(s.id)));
-  } else if (state.draft && state.draft.points.length > 1) {
-    cfg.onChange([...cfg.strokes, state.draft]);
+    cfg.onChange(lines.filter((s) => !state.erased.has(s.id)));
+  } else if (state.draft && state.draft.points.length > 1 && !tail) {
+    cfg.onChange([...lines, state.draft]);
   }
   state.draft = null;
   state.erased = new Set();
   state.strokeTool = null;
+  state.kept = null;
+}
+
+// The tool for this moment of the stroke: the eraser while a pen's side button (or its eraser end) is held, if
+// Settings' "Pen side button erases" is on; else the picked tool.
+function pickTool(pType: PointerDevice, buttons: number | undefined, cfg: DrawingEngineConfig): DrawingTool {
+  return pType === 'pen' && cfg.sideButtonErases !== false && erasing(buttons) ? 'eraser' : cfg.tool;
+}
+
+// The button changed while the pen is down (the owner, 30 Nov 2026: "pressing the button on s pen it doesnt erase";
+// the tool was picked once, at the touch). What this part did is kept (a pen part under SWITCH_MS is dropped: the
+// button was meant from the touch), then a new part starts here with the other tool.
+function switchTool(state: DrawingEngineState, tool: DrawingTool, p: StrokePoint, pType: PointerDevice, cfg: DrawingEngineConfig, now: number) {
+  const lines = state.kept ?? cfg.strokes;
+  let next: Stroke[] | null = null;
+  if (state.strokeTool === 'eraser') next = state.erased.size ? lines.filter((s) => !state.erased.has(s.id)) : null;
+  else if (state.draft && state.draft.points.length > 1 && now - state.strokeAt >= SWITCH_MS) next = [...lines, state.draft];
+  if (next) { cfg.onChange(next); state.kept = next; }
+  state.strokeTool = tool;
+  state.strokeAt = now;
+  state.switched = true;
+  state.erased = tool === 'eraser' ? new Set((state.kept ?? cfg.strokes).filter((s) => nearStroke(p, s, cfg.hitRadius)).map((s) => s.id)) : new Set();
+  state.draft = tool === 'eraser' ? null : newDraft(tool, p, pType, cfg);
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };
