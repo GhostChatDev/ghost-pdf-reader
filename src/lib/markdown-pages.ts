@@ -15,7 +15,11 @@ export type Block =
   | { kind: 'rule' };
 
 // `code`, **bold**, __bold__, *italic*, _italic_ (not inside snake_case), ![picture](…), [link](address), <address>, \escape
-const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*(?=\S)([\s\S]*?\S)\*|\b_(?=\S)([\s\S]*?\S)_\b|!\[([^\]]*)\]\([^)]*\)|\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^>\s]+)>|\\([\\`*_{}[\]()#+\-.!|>~])/g;
+// No part looks past the next mark of its own kind (a [ or ], a ( or ), a * or _, a < or >), a backtick run is taken
+// whole and code stops at 2,000 characters: a long run of marks with no end (in a file made to stall the reader) is read
+// in one pass instead of freezing the page. An address may hold one pair of brackets, like a Wikipedia link's, and a
+// link may hold a picture (a README's badges).
+const INLINE = /(?<!`)(`+)(?!`)([\s\S]{0,1999}?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*(?=\S)([^*]*?\S)\*|\b_(?=\S)((?:[^_]|\B_\B)*?\S)_\b|!\[([^[\]]*)\]\((?:[^()]|\([^()]*\))*\)|\[((?:[^[\]]|!\[[^[\]]*\])+)\]\(\s*((?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^<>\s]+)>|\\([\\`*_{}[\]()#+\-.!|>~])/g;
 
 export function parseInline(text: string, base: Style = {}): Span[] {
   const spans: Span[] = [];
@@ -40,7 +44,7 @@ export function parseInline(text: string, base: Style = {}): Span[] {
 }
 
 const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((cell) => parseInline(cell.trim()));
-const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const TABLE_RULE = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/; // each gap read once, so a long one can't stall
 
 export function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
@@ -58,8 +62,8 @@ export function parseMarkdown(source: string): Block[] {
       continue;
     }
     if (!line.trim()) { flush(); continue; }
-    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*?)(\s+#+)?\s*$/);
-    if (heading) { flush(); blocks.push({ kind: 'heading', level: heading[1].length, spans: parseInline(heading[2]) }); continue; }
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*)$/); // closing #s are taken off after, in one pass
+    if (heading) { flush(); blocks.push({ kind: 'heading', level: heading[1].length, spans: parseInline(heading[2].trimEnd().replace(/(^|\s)#+$/, '').trimEnd()) }); continue; }
     if (para.length && /^\s{0,3}(=+|-+)\s*$/.test(line)) { blocks.push({ kind: 'heading', level: line.trim()[0] === '=' ? 1 : 2, spans: parseInline(para.join(' ')) }); para = []; continue; }
     if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); blocks.push({ kind: 'rule' }); continue; }
     if (line.includes('|') && TABLE_RULE.test(lines[i + 1] ?? '') && (lines[i + 1] ?? '').includes('-')) {
@@ -255,7 +259,9 @@ export function layoutMarkdown(blocks: Block[], measure: Measure): LaidPage[] {
     page.ops.push({ kind: 'text', x: margin, y: height - margin + 20, text: note, font: `italic 400 10px ${SANS}`, color: MUTED });
     page.text.push(note);
   }
-  return pages.map((p) => ({ ops: p.ops, text: p.text.join('\n') }));
+  // A line that reads just "Page 9" would pass for the "Page N" line that starts each page of the document's text
+  // (documents.ts), and read aloud, search and Ask Pip would lose count of the pages. A space in front keeps it apart.
+  return pages.map((p) => ({ ops: p.ops, text: p.text.join('\n').replace(/^(?=Page \d+$)/gm, ' ') }));
 }
 
 // The .md file as a PDF of its pages, with each page's text.

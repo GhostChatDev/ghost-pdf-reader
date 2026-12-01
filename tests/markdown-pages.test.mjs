@@ -109,3 +109,64 @@ test('a .md file opens as pages (loaded only when one is opened), and each page 
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /pageText \|\| textOfPage\(active\.text, page\)/, 'read aloud reads a Markdown page too');
 });
+
+// Review of #57 (30 Nov 2026): two problems, each shown by a test that failed on the PR's first commits.
+const { textOfPage, matchingPage } = await import('../src/lib/search.ts');
+const { pagesOf } = await import('../src/lib/speech.ts');
+
+test('a line "Page 9" inside a Markdown file does not break page numbers (read aloud, search, Ask Pip)', () => {
+  const md = ['# Notes', '', 'Page 9', '', ...Array.from({ length: 80 }, (_, i) => `Paragraph ${i} about the lease.\n`), '', '```', 'Page 12', '```', 'LAST-PARAGRAPH'].join('\n');
+  const laid = layoutMarkdown(parseMarkdown(md), measure);
+  assert.ok(laid.length >= 2, 'the file needs two pages for this test');
+  // Exactly how documents.ts builds a Markdown document's text.
+  const text = laid.map((p, i) => `Page ${i + 1}\n${p.text}\n\n`).join('');
+  const last = laid.length;
+  assert.match(textOfPage(text, last), /LAST-PARAGRAPH/, 'read aloud on the last page reads that page');
+  assert.equal(matchingPage(text, 'Paragraph 1 ', 0), 1, 'a search hit on page 1 jumps to page 1, not 9');
+  assert.equal(matchingPage(text, 'LAST-PARAGRAPH', 0), last, 'and a hit on the last page jumps there, not to 12');
+  assert.deepEqual(pagesOf(text).map((p) => p.page), laid.map((_, i) => i + 1), 'read aloud knows each page once');
+  assert.match(textOfPage(text, 1), /Page 9/, 'the line is still there to read and to find');
+});
+
+test('a long run of "[a](" in one paragraph is read in under 2 seconds (no freeze)', () => {
+  const start = Date.now();
+  parseInline('[a]('.repeat(32000)); // 128 KB, far under the 25 MB file limit
+  assert.ok(Date.now() - start < 2000, `took ${Date.now() - start} ms`);
+});
+
+test('no other run of Markdown marks with no end freezes the reader either', () => {
+  const fill = (unit, size) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+  let runs = '';
+  for (let n = 1; runs.length < 10000; n += 1) runs += `a${'`'.repeat(n)}`; // backtick runs, each a different length
+  const files = {
+    'link text with no end': fill('[a', 64000),
+    'pictures': fill('![a](', 64000),
+    'pictures in links with no end': fill('[![a]', 64000),
+    'picture text with no end': fill('![', 64000),
+    'web addresses with no end': fill('<http://a', 128000),
+    'stars with no end': fill(' *a', 128000),
+    'underscores with no end': fill(' _a', 128000),
+    'backtick runs': runs,
+    'one long backtick run': `${'`'.repeat(1200)}${'a'.repeat(1200)}`,
+  };
+  const lines = { // whole lines, read by the block reader
+    'a heading with a long gap': `# a${' '.repeat(32000)}b`,
+    'a table with a long gap under it': `a|b\n${' '.repeat(64000)}x`,
+  };
+  for (const [name, text] of [...Object.entries(files), ...Object.entries(lines)]) {
+    const start = Date.now();
+    if (name in lines) parseMarkdown(text); else parseInline(text);
+    assert.ok(Date.now() - start < 2000, `${name} (${Math.round(text.length / 1000)} KB): took ${Date.now() - start} ms`);
+  }
+});
+
+test('links still work after that: an address with brackets in it, a title, a picture', () => {
+  const spans = parseInline('[Foo](https://en.wikipedia.org/wiki/Foo_(bar)) and [docs](https://a.b "The docs") ![Plan](plan(1).png).');
+  assert.equal(plain(spans), 'Foo (https://en.wikipedia.org/wiki/Foo_(bar)) and docs (https://a.b) Picture: Plan.');
+  assert.equal(spans.find((s) => s.text === ' (https://en.wikipedia.org/wiki/Foo_(bar))').muted, true, 'the whole address, brackets too');
+  const badge = parseInline('[![npm version](https://img.shields.io/npm/v/x.svg)](https://www.npmjs.com/package/x)');
+  assert.equal(plain(badge), 'Picture: npm version (https://www.npmjs.com/package/x)', 'a picture inside a link (a badge)');
+  assert.equal(badge[0].link, true);
+  const [heading] = parseMarkdown('## Rent and C# ##   ');
+  assert.deepEqual([heading.level, plain(heading.spans)], [2, 'Rent and C#'], 'closing #s go, a # inside a word stays');
+});
