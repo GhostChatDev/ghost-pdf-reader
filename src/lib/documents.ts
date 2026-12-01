@@ -37,7 +37,7 @@ export type ReaderDocument = {
 };
 import { extensions, fileProblem } from './search';
 import { imageExtensions, imageFileToPdf } from './image-pdf';
-export { extensions, matchingPage, matchingSnippets } from './search';
+export { extensions, matchingPage, matchingSnippets, textOfPage } from './search';
 export const accept = extensions.map((extension) => `.${extension}`).join(',');
 
 export function formatBytes(bytes: number) {
@@ -72,11 +72,14 @@ export async function parseDocument(file: File, password?: string): Promise<Read
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
   const isImage = imageExtensions.includes(extension);
-  if (extension === 'pdf' || isImage) {
+  // Markdown becomes pages too (markdown-pages.ts, loaded only when one is opened), with each page's text.
+  const isMarkdown = extension === 'md' || extension === 'markdown';
+  const pages = isMarkdown ? await (await import('./markdown-pages')).markdownFileToPdf(file) : null;
+  if (extension === 'pdf' || isImage || pages) {
     let pdf: PDFDocumentProxy;
     try {
       // Images become a one-page PDF in the browser, so zoom, drawing and export all work on them.
-      const data = isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
+      const data = pages ? pages.pdf : isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
       pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
     } catch (error) {
       const err = error as { name?: string; code?: number; message?: string };
@@ -85,8 +88,8 @@ export async function parseDocument(file: File, password?: string): Promise<Read
       }
       throw error;
     }
-    let text = '';
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    let text = pages ? pages.pageTexts.map((t, i) => `Page ${i + 1}\n${t}\n\n`).join('') : '';
+    for (let pageNumber = 1; !pages && pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       text += `Page ${pageNumber}\n${content.items.map((item) => ('str' in item ? item.str : '')).join(' ')}\n\n`;

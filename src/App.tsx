@@ -28,6 +28,7 @@ import { fileFromGhostChat, ghostChatHost, sayReady } from './lib/ghostchat';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
 import { DRAWINGS_STORAGE_KEY, loadDrawings, localSet, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { textOfPage } from './lib/search';
 import { canShareFile, forgetDocument, saveCopy, shareFile } from './lib/file-actions';
 import { deleteDocument, loadLibrary, saveDocument, saveMeta, STORAGE_PROBLEM } from './lib/libraryStore';
 import type { StoredMeta } from './lib/libraryStore';
@@ -253,7 +254,8 @@ export default function App() {
   // Only when the active document changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
-  const readableText = active?.kind === 'pdf' ? pageText : active?.text ?? '';
+  // A Markdown page is a picture of its text (markdown-pages.ts): read aloud reads the text kept with that page.
+  const readableText = active?.kind === 'pdf' ? pageText || textOfPage(active.text, page) : active?.text ?? '';
   const matches = matchingSnippets(active?.text ?? readableText, query);
   const drawingKey = active ? `${active.id}:${page}` : '';
   const strokes = drawings[drawingKey] ?? [];

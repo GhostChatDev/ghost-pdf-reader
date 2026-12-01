@@ -4,8 +4,14 @@
 export const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif'];
 
 export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array {
+  return jpegPagesToPdf([{ jpeg, width, height }]);
+}
+
+// JPEG pictures as the pages of one PDF. width and height: the page's size; pixels: the picture's, when they differ
+// (Markdown pages are drawn at 2x, markdown-pages.ts).
+export type JpegPage = { jpeg: Uint8Array; width: number; height: number; pixels?: [number, number] };
+export function jpegPagesToPdf(pages: JpegPage[]): Uint8Array {
   const encoder = new TextEncoder();
-  const content = `q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q`;
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
   let length = 0;
@@ -17,15 +23,20 @@ export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint
   const object = (body: string) => { offsets.push(length); push(body); };
   push('%PDF-1.4\n');
   object('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-  object('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
-  object(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
-  offsets.push(length);
-  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
-  push(jpeg);
-  push('\nendstream\nendobj\n');
-  object(`5 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+  object(`2 0 obj\n<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${pages.length} >>\nendobj\n`);
+  pages.forEach(({ jpeg, width, height, pixels }, i) => {
+    const [page, image, contents] = [3 + i * 3, 4 + i * 3, 5 + i * 3];
+    const content = `q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q`;
+    object(`${page} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /Im0 ${image} 0 R >> >> /Contents ${contents} 0 R >>\nendobj\n`);
+    offsets.push(length);
+    push(`${image} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pixels?.[0] ?? width} /Height ${pixels?.[1] ?? height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    push(jpeg);
+    push('\nendstream\nendobj\n');
+    object(`${contents} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+  });
   const xref = length;
-  push(`xref\n0 6\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const count = 3 + pages.length * 3;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(length);
   let at = 0;
   for (const part of parts) { out.set(part, at); at += part.length; }

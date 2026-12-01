@@ -21,6 +21,11 @@ export function matchingPage(text: string, query: string, occurrence: number) {
   return Number(markers.at(-1)?.[1] ?? 1);
 }
 
+// One page's text from a document's "Page N" text.
+export function textOfPage(text: string, page: number) {
+  return text.split(/(?:^|\n)Page \d+\n/)[page]?.trim() ?? '';
+}
+
 export function matchingSnippets(text: string, query: string) {
   if (!query.trim()) return [];
   return [...text.matchAll(searchExpression(query))].slice(0, 30).map((match) => {
