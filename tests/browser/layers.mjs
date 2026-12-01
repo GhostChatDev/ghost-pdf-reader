@@ -46,8 +46,8 @@ try {
   { const layersButton = page.getByRole('button', { name: 'Layers', exact: true }); if ((await layersButton.getAttribute('aria-expanded')) === 'false') await layersButton.click(); }
   await page.getByRole('button', { name: 'Draw on Layer 2' }).waitFor();
   assert.equal(await strokes(), 2, 'both layers and their strokes are still there after a reload');
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Delete Layer 2' }).click();
+  await page.getByRole('button', { name: 'Delete layer', exact: true }).click(); // asked in the Layers panel, not the browser's box
   await page.waitForTimeout(300);
   assert.equal(await strokes(), 1, 'deleting Layer 2 deletes its stroke');
   assert.equal(await page.getByRole('button', { name: 'Draw on Layer 2' }).count(), 0);

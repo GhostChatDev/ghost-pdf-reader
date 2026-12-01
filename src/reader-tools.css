@@ -17,3 +17,17 @@
 .hit-banner .button{margin-left:auto;min-height:44px}
 .pdf-text-item.is-match{background:#F0CC8C88;box-shadow:0 0 0 2px #F0CC8C88}
 @media (max-width:760px){.outline-panel{left:10px;width:calc(100% - 20px)}.hit-banner{margin:8px 10px 0}}
+/* Each drawing tool's name under its icon (30 Nov 2026: three tools wore the same brush, so a sticky note passed for one). */
+.drawing-tools .tool-button{width:auto;min-width:44px;height:auto;min-height:44px;padding:5px 3px 3px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tool-name{font-size:10px;line-height:1.1;font-weight:600;color:var(--muted);white-space:nowrap}
+.drawing-tools .active .tool-name{color:var(--ink)}
+@media (max-width:760px){.drawing-tools .tool-button{width:auto;min-width:40px}}
+/* Asked in PipReader, never the browser's own boxes: Clear page and Delete layer, then the sticky note's box. */
+.ask-first{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ask-first .button{min-height:40px;padding:0 12px}
+.layer-rename{min-height:40px;border:1px solid var(--aqua);border-radius:8px;padding:0 8px;font:inherit;color:var(--ink);background:var(--surface)}
+.note-sheet-scrim{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;padding:max(16px,env(safe-area-inset-top)) 16px 16px;background:#102a2340}
+.note-sheet{width:min(100%,380px);margin-top:min(10vh,80px);display:grid;gap:10px;padding:16px;border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 18px 50px #102a2338;animation:rise .16s ease-out}
+.note-sheet label{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px}
+.note-sheet input{min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.note-sheet-actions{display:flex;justify-content:flex-end;gap:8px}
