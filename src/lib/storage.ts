@@ -477,7 +477,8 @@ function switchTool(state: DrawingEngineState, tool: DrawingTool, p: StrokePoint
   state.strokeAt = now;
   state.switched = true;
   state.erased = tool === 'eraser' ? new Set((state.kept ?? cfg.strokes).filter((s) => nearStroke(p, s, cfg.hitRadius)).map((s) => s.id)) : new Set();
-  state.draft = tool === 'eraser' ? null : newDraft(tool, p, pType, cfg);
+  // The sticky note isn't a line: let go with it picked, the rest of the touch leaves nothing (no blank note).
+  state.draft = tool === 'eraser' || tool === 'note' ? null : newDraft(tool, p, pType, cfg);
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; text: string; sources: { page: number }[] };

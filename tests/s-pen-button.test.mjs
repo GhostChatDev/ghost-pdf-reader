@@ -82,6 +82,14 @@ test('with the eraser picked, the button keeps erasing (one stroke, nothing draw
   assert.deepEqual(s.lines(), []);
 });
 
+test('with the sticky note picked, the button rubs out, and letting it go mid-line leaves no blank sticky note', () => {
+  // Review of #59 (30 Nov 2026): letting go started a new part with the note tool, a "note" made of the pen's path
+  // with no words, shown as an empty yellow note. A note is only made in the note box (a tap with the note tool).
+  const s = setup({ tool: 'note' });
+  s.pen([[260, 2, 0], [300, 2, 50], [340, 2, 100], [400, 1, 200], [450, 1, 300], [520, 1, 400]]);
+  assert.deepEqual(s.lines(), [], 'A rubbed out, and nothing added after the button was let go');
+});
+
 test('a page change from one part of the line is never undone by the next (the page may not have shown it yet)', () => {
   // The drawing layer reads the page's lines when it last showed them; a part kept mid-line must not be lost.
   let shown = [A];
