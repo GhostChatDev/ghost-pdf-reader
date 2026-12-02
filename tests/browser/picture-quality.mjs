@@ -98,6 +98,26 @@ try {
   const kept = await photoLayer(small);
   check(kept.width === 2048 && kept.height === 1024, `a 4 GB phone keeps the photo layer at 2048 px (kept ${kept.width} x ${kept.height} ${kept.type}, ${kept.kb} KB)`);
   await small.close();
+  // Review fix: an iPhone JPEG (Display P3) keeps its colours. In real Chrome (window.chrome set), pdf.js decodes JPEGs
+  // itself and ignores the colour profile, so a P3 JPEG put in byte for byte washed out (59,161,80 showed as 89,159,89).
+  const p3 = await sharp({ create: { width: 600, height: 400, channels: 3, background: { r: 60, g: 160, b: 80 } } }).withIccProfile('p3').jpeg({ quality: 95 }).toBuffer();
+  for (const [name, viewport] of Object.entries(screens)) {
+    const chrome = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: name === 'phone' });
+    await chrome.addInitScript(() => { window.chrome = { runtime: {} }; });
+    await chrome.addInitScript(catchPdfs, 0);
+    const page = await openFile(chrome, 'iphone.jpg', 'image/jpeg', p3);
+    const colours = await page.evaluate(async (b64) => {
+      const c = document.querySelector('.pdf-stage canvas');
+      const shown = Array.from(c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data.slice(0, 3));
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
+      const k = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      k.drawImage(bitmap, 0, 0);
+      return { shown, file: Array.from(k.getImageData(10, 10, 1, 1).data.slice(0, 3)) };
+    }, p3.toString('base64'));
+    const off = Math.max(...colours.shown.map((v, i) => Math.abs(v - colours.file[i])));
+    check(off <= 6, `${name}: an iPhone (Display P3) JPEG keeps its colours in Chrome (page ${colours.shown}, the photo ${colours.file})`);
+    await chrome.close();
+  }
 } finally {
   await browser.close();
 }

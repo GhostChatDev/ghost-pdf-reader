@@ -3,11 +3,12 @@
 import { jpegPagesToPdf, jpegToPdf, type JpegPage } from './image-pdf.ts'; // .ts: the unit tests load it in Node
 
 // A JPEG's size, colours and EXIF turn, read from its header (no decoding); null when it isn't a plain JPEG that a PDF
-// can carry as it is (CMYK, arithmetic-coded, broken).
+// can carry as it is (CMYK, arithmetic-coded, broken). wideColour: it carries a colour profile that isn't sRGB (an
+// iPhone's Display P3, a camera's Adobe RGB), which pdf.js's own JPEG decoder (real Chrome) ignores: colours wash out.
 export function jpegInfo(bytes: Uint8Array) {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   const u16 = (at: number, little = false) => (little ? bytes[at] | (bytes[at + 1] << 8) : (bytes[at] << 8) | bytes[at + 1]);
-  let orientation = 1;
+  let orientation = 1, wideColour = false;
   for (let i = 2; i + 9 < bytes.length; i += 2 + u16(i + 2)) {
     if (bytes[i] !== 0xff) return null;
     const marker = bytes[i + 1];
@@ -19,14 +20,34 @@ export function jpegInfo(bytes: Uint8Array) {
         if (u16(ifd + 2 + n * 12, little) === 0x0112) orientation = u16(ifd + 10 + n * 12, little);
       }
     }
+    if (marker === 0xe2 && String.fromCharCode(...bytes.subarray(i + 4, i + 15)) === 'ICC_PROFILE') wideColour = !srgbProfile(bytes.subarray(i + 18, i + 2 + u16(i + 2)));
     if (marker >= 0xc0 && marker <= 0xc2) {
       const components = bytes[i + 9];
       if (components !== 1 && components !== 3) return null;
-      return { width: u16(i + 7), height: u16(i + 5), gray: components === 1, orientation };
+      return { width: u16(i + 7), height: u16(i + 5), gray: components === 1, orientation, wideColour };
     }
     if (marker === 0xda) return null;
   }
   return null;
+}
+
+// An ICC profile with sRGB's red, green and blue (D50 XYZ, as every ICC profile stores them); a profile split over
+// several segments, or any other primaries, is not taken for sRGB.
+function srgbProfile(icc: Uint8Array) {
+  const u32 = (at: number) => ((icc[at] << 24) | (icc[at + 1] << 16) | (icc[at + 2] << 8) | icc[at + 3]);
+  const want: Record<string, number[]> = { rXYZ: [0.4361, 0.2225, 0.0139], gXYZ: [0.3851, 0.7169, 0.0971], bXYZ: [0.1431, 0.0606, 0.7141] };
+  let found = 0;
+  for (let n = 0, count = u32(128); n < count && 144 + n * 12 <= icc.length; n++) {
+    const tag = String.fromCharCode(...icc.subarray(132 + n * 12, 136 + n * 12)), at = u32(136 + n * 12);
+    if (!want[tag]) continue;
+    if (at + 20 > icc.length || want[tag].some((v, k) => Math.abs(u32(at + 8 + k * 4) / 65536 - v) > 0.01)) return false;
+    found++;
+  }
+  return found === 3;
+}
+// A JPEG goes into its page byte for byte only when it's upright, sRGB and no bigger than cap.
+export function keepJpegAsIs(info: ReturnType<typeof jpegInfo>, cap: number) {
+  return !!info && info.orientation === 1 && !info.wideColour && Math.max(info.width, info.height) <= cap;
 }
 
 // The longest side a picture keeps: 4096 px, and less on a phone with 4 GB or less (it says how much it has; Safari
@@ -50,7 +71,7 @@ export async function imageFileToPdf(file: File): Promise<Uint8Array> {
   const cap = pictureCap(deviceMemory(), 3000);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const jpeg = jpegInfo(bytes);
-  if (jpeg && jpeg.orientation === 1 && Math.max(jpeg.width, jpeg.height) <= cap) return jpegToPdfAsIs(bytes, jpeg);
+  if (jpeg && keepJpegAsIs(jpeg, cap)) return jpegToPdfAsIs(bytes, jpeg);
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
