@@ -1,6 +1,7 @@
 // Real-browser check (Chromium via Playwright): Read aloud reads a 3-page PDF from the page you're on, sentence by
 // sentence, turns the pages as it goes, and says when it's finished; pause holds it; the bar fits a phone.
-// Play after Finished reads the page on screen; opening and closing Ask Pip never starts a second bar at sentence 1.
+// Play after Finished reads the page on screen; opening and closing Ask Pip never starts a second bar at sentence 1;
+// "Read from here" on selected text starts at that sentence.
 // The browser's voice is replaced by a stand-in that "finishes" each sentence after 40 ms, so the test hears nothing
 // and runs the same on any machine. Run: npm run build && npx vite preview --port 4173 & node tests/browser/read-aloud.mjs
 import assert from 'node:assert/strict';
@@ -84,6 +85,29 @@ try {
     if (bars !== 1) failures.push(`${name}: ${bars} read-aloud bars after Ask Pip opened and closed`);
     const restarted = (await page.evaluate(() => window.__said.slice())).slice(before).includes(PAGES[0][0]);
     if (restarted) failures.push(`${name}: closing Ask Pip started the reading again from the first sentence`);
+    // Read from here: select words in the middle of page 1's second sentence; the reading starts at that sentence.
+    await page.getByRole('button', { name: 'Stop reading and close' }).click();
+    const back = page.getByRole('button', { name: 'Previous page (reader bar)' });
+    while (await back.isEnabled()) await back.click();
+    await page.evaluate(() => { window.__ms = 40; window.__said.length = 0; });
+    await page.locator('.pdf-text span', { hasText: 'two sentences' }).first().waitFor({ state: 'attached' });
+    await page.evaluate(() => {
+      const span = [...document.querySelectorAll('.pdf-text span')].find((s) => s.textContent.includes('two sentences'));
+      const range = document.createRange();
+      range.setStart(span.firstChild, span.textContent.indexOf('two')); range.setEnd(span.firstChild, span.textContent.length - 1);
+      getSelection().removeAllRanges(); getSelection().addRange(range);
+      span.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}-selected.png` });
+    const fromHere = page.getByRole('button', { name: 'Read from here' });
+    if (!(await fromHere.count())) failures.push(`${name}: no Read from here button on the selection bar`);
+    else {
+      await fromHere.click();
+      await page.locator('.read-aloud-now').filter({ hasText: 'Finished' }).waitFor({ timeout: 8000 });
+      const heard = await page.evaluate(() => window.__said.slice());
+      if (JSON.stringify(heard) !== JSON.stringify([PAGES[0][1], ...PAGES.slice(1).flat()])) failures.push(`${name}: Read from here read ${JSON.stringify(heard)}`);
+      if ((await page.locator('.read-aloud').count()) !== 1) failures.push(`${name}: not one bar after Read from here`);
+    }
     await context.close();
   }
 } finally {

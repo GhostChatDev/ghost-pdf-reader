@@ -13,6 +13,7 @@ export type ViewMode = 'single' | 'continuous' | 'two-page';
 type PageProps = {
   document: ReaderDocument; page: number; zoom: number; rotation: number; query: string;
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
+  onReadFrom?: (page: number, text: string) => void; // "Read from here" on the selection bar
   tool: DrawingTool; color: string; size: number; opacity: number;
   strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
@@ -30,7 +31,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
 const fittedTokens = new Map<string, number>();
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, onReadFrom, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -119,6 +120,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <span>Page {page}</span>
         <button className="button quiet" onClick={copy}>Copy selection</button>
         <button className="button quiet" onClick={() => void share()}>Share selection</button>
+        {onReadFrom && <button className="button quiet" onClick={() => onReadFrom(page, selected)}>Read from here</button>}
       </div>}
       <div ref={stageRef} className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
         <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />
