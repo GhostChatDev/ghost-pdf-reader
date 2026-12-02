@@ -51,3 +51,11 @@ test('the panel is told the page on screen and sends the document facts', () => 
   assert.ok(/pickExcerpts\(/.test(panel), 'the panel picks excerpts with pickExcerpts');
   assert.ok(/name: document\.name, kind: document\.kind, pages: document\.pageCount, page/.test(panel), 'the panel sends the document facts');
 });
+
+test('a word inside a longer word still counts: Chinese without spaces, German compounds (as before this change)', async () => {
+  const { pickExcerpts } = await import('../src/lib/ask-context.ts');
+  const zh = pages(20, (n) => n === 15 ? '第四部分。这是一个语法练习，请完成下列句子。' : `第${n}页的阅读内容。`);
+  assert.ok(pickExcerpts(zh, '语法练习', 1).slice(0, 4).some((c) => c.page === 15), '语法练习 is found inside a Chinese sentence');
+  const de = pages(20, (n) => n === 15 ? 'Der Mietvertrag endet nach zwei Jahren.' : `Seite ${n} Text.`);
+  assert.ok(pickExcerpts(de, 'Vertrag kündigen', 1).slice(0, 4).some((c) => c.page === 15), 'Vertrag is found inside Mietvertrag');
+});

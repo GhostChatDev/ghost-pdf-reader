@@ -13,8 +13,9 @@ const words = (text: string) => plain(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 export function pickExcerpts(chunks: Chunk[], question: string, openPage = 0, limit = 6): Chunk[] {
   const terms = Array.from(new Set(words(question).filter((w) => w.length >= 3 && !SKIP.has(w)).map(stem)));
   const scored = chunks.map((chunk, index) => {
-    const own = new Set(words(chunk.text));
-    const score = terms.reduce((total, term) => total + ([...own].some((w) => w.startsWith(term)) ? 1 : 0), 0);
+    // Anywhere in the text, not only at a word's start: Chinese has no spaces, German joins words (Mietvertrag).
+    const own = plain(chunk.text);
+    const score = terms.reduce((total, term) => total + (own.includes(term) ? 1 : 0), 0);
     return { chunk, index, score };
   }).sort((a, b) => b.score - a.score || a.index - b.index);
   const firstOf = (page: number) => chunks.find((chunk) => chunk.page === page);
