@@ -79,3 +79,32 @@ test('while the text is read, search, Ask Pip and read aloud say so instead of "
     assert.ok(src.includes('readingNote(document)'), `${file} says the text is still being read`);
   }
 });
+
+// Review fix: turning the page while the text is read makes a new copy of the book (App's goToPage: { ...doc, lastPage }).
+// The reading must carry on for the copy, not start again from page 1 next to the old one; on a phone each page turn
+// added another full read of all 300 pages.
+test('turning the page while the text is read does not start the reading again', async () => {
+  const doc = await documents.parseDocument(book(300));
+  const getPage = doc.pdf.getPage.bind(doc.pdf);
+  let pagesRead = 0;
+  doc.pdf.getPage = (n) => { pagesRead += 1; return getPage(n); };
+  let copies = [doc];
+  const reads = [];
+  let turned = false;
+  reads.push(readText(doc, () => {
+    if (turned) return;
+    turned = true; // the first progress update: the reader is on page 2, 3 and 4 in quick turns
+    for (let p = 2; p <= 4; p += 1) {
+      const copy = { ...copies.at(-1), lastPage: p };
+      copies.push(copy);
+      reads.push(readText(copy, () => {}));
+    }
+  }));
+  await reads[0];
+  await Promise.all(reads);
+  const latest = copies.at(-1);
+  assert.equal(pagesRead, 300, `each page's text is read once (${pagesRead} page reads)`);
+  assert.match(latest.text, /\nPage 300\nChapter 300: the words on page 300\.\n\n$/, 'the book on screen gets the text');
+  assert.equal(latest.textPagesRead, undefined, 'and is no longer "reading"');
+  await doc.pdf.destroy();
+});
