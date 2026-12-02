@@ -15,12 +15,12 @@ type PageProps = {
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
   tool: DrawingTool; color: string; size: number; opacity: number;
   strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
-  overlay?: React.ReactNode; onFitZoom?: (zoom: number) => void; fitToken?: number;
+  overlay?: React.ReactNode; onFitZoom?: (zoom: number, fitted?: boolean) => void; fitToken?: number;
   whole?: boolean; // one page on screen: the whole reading area is its canvas (two fingers anywhere zoom it)
   settings?: DrawingSettings & { pinchZoom?: boolean }; onUndo?: () => void; // Settings (lib/settings.ts)
 };
 type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
-  fitToken: number; onFitZoom: (zoom: number) => void;
+  fitToken: number; onFitZoom: (zoom: number, fitted?: boolean) => void;
   viewMode?: ViewMode; showThumbnails?: boolean; onPageSelect?: (page: number) => void;
   overlay?: React.ReactNode;
 };
@@ -83,7 +83,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   const fitNow = () => {
     if (!onFitZoom || !size_.width || !wrapRef.current) return;
     const area = { width: Math.max(160, wrapRef.current.clientWidth - 32), height: Math.max(200, window.innerHeight - 120) };
-    onFitZoom(fitZoomFor({ width: size_.width / zoom, height: size_.height / zoom }, area, isPicture(document.file)));
+    onFitZoom(fitZoomFor({ width: size_.width / zoom, height: size_.height / zoom }, area, isPicture(document.file)), true);
   };
   useEffect(() => {
     const key = document.instanceId || document.id;
