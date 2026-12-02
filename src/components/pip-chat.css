@@ -35,6 +35,9 @@
 
 .pip-chat-head > div {
   flex: 1;
+  /* A flex item never shrinks below its content without this, so a long file name widened the panel past a phone's
+     screen (owner, 1 Dec 2026). With it, the name is shortened with "…". */
+  min-width: 0;
 }
 
 .pip-chat-brand {
