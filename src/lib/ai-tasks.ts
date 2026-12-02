@@ -28,8 +28,9 @@ export const taskFor = (id: string): AiTask | undefined => ACTIONS.find((a) => a
 export function citedPages(answer: string, read: number[]): number[] {
   const known = new Set(read);
   const cited: number[] = [];
-  for (const m of answer.matchAll(/\b(?:pages?|p\.)\s*((?:\d+(?:\s*(?:,|and|&|-|–)\s*)?)+)/gi)) {
-    for (const n of m[1].match(/\d+/g) ?? []) {
+  // Also "pp. 2-3" and other languages (Pip answers "in your language"): página, pagina, Seite, страница, 第2页, 2ページ.
+  for (const m of answer.matchAll(/(?<![\p{L}\d])(?:pages?|pp?\.|p[aá]gin[aei]s?|seiten?|страниц\p{L}*)\s*((?:\d+(?:\s*(?:,|and|&|-|–|y|et|e|und|и)\s*)?)+)|第?\s*(\d+)\s*(?:[页頁쪽]|ページ|페이지)/giu)) {
+    for (const n of (m[1] ?? m[2]).match(/\d+/g) ?? []) {
       const page = Number(n);
       if (known.has(page) && !cited.includes(page)) cited.push(page);
     }
