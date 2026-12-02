@@ -545,7 +545,7 @@ export default function App() {
     {settingsOpen && <SettingsPanel settings={settings} onChange={changeSettings} theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} />}
     {designerOpen && <PageDesigner onClose={() => setDesignerOpen(false)} />}
     {readOpen && active && <ReadAloudBar key={active.id} document={active} page={page} onPage={goToPage} onClose={() => setReadOpen(false)} followPages={settings.followPages} showSentence={settings.showSentence} />}
-    {aiOpen && active && <AskDocumentPanel key={active.id} document={active} selected={selected} onClose={() => setAiOpen(false)} onPage={(next) => { setPage(next); setQuery(''); setSelected(''); }} onAnswer={setAiAnswer} />}
+    {aiOpen && active && <AskDocumentPanel key={active.id} document={active} page={page} selected={selected} onClose={() => setAiOpen(false)} onPage={(next) => { setPage(next); setQuery(''); setSelected(''); }} onAnswer={setAiAnswer} />}
     {panel === 'export' && active && <ExportDialog document={active} page={page} initialNotes={aiAnswer} onClose={() => setPanel('')} />}
   </div>;
 }
