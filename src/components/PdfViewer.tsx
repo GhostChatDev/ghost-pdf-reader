@@ -74,6 +74,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     });
     return () => { alive = false; drawing.current?.cancel(); };
   }, [document, page, zoom, rotation]);
+  // A page that leaves the screen lets go of its sharp pixels at once: iOS Safari keeps them until memory is cleaned
+  // up and draws new pages blank past its total canvas limit (tests/render-scale.test.mjs).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => { if (canvas) { canvas.width = 0; canvas.height = 0; } };
+  }, []);
 
   // Fitted to the screen it's on (src/lib/fit.ts): when a file opens and when Fit is pressed. Waits for the first draw,
   // which gives the page's size: a file opened at 100% never got fitted before (a 2000 px picture on a phone).

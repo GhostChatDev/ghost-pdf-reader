@@ -50,3 +50,13 @@ test('the page view draws at that size and shows it at the page size on screen',
   assert.match(helper, /canvas\.width = bitmap\.width/);
   assert.match(helper, /canvas\.style\.width = `\$\{viewport\.width\}px`/, 'shown at the page size on screen');
 });
+
+// Review (2 Dec 2026): a sharp page holds 4x (iPad) to 9x (iPhone) the pixels it did. iOS Safari keeps a removed
+// canvas's pixels until memory is cleaned up and draws new pages blank past its total canvas limit, so a page that
+// leaves the screen (continuous view, a 300-page book) lets go of its pixels at once, not on the next zoom.
+test('a page that leaves the screen lets go of its pixels at once', () => {
+  const source = readFileSync(new URL('../src/components/PdfViewer.tsx', import.meta.url), 'utf8');
+  const page = source.slice(source.indexOf('function PdfPage('), source.indexOf('function NearScreen('));
+  assert.match(page, /useEffect\(\(\) => \{\s*const canvas = canvasRef\.current;\s*return \(\) => \{ if \(canvas\) \{ canvas\.width = 0; canvas\.height = 0; \} \};\s*\}, \[\]\);/,
+    'on leaving, the canvas is emptied (kept from when it was put on screen: React clears the ref first)');
+});
