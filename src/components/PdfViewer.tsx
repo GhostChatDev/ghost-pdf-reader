@@ -135,25 +135,40 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
 // Continuous view: a page is drawn only while it's within about a screen and a half of what you see, and let go when
 // you scroll far away (4 GB phones: a 300-page book drew all 300 pages at once). Its place keeps its last height, so
 // the scroll never jumps.
-function NearScreen({ estimate, zoom, scroller, children }: { estimate: number; zoom: number; scroller: React.RefObject<HTMLDivElement | null>; children: React.ReactNode }) {
+// Thumbnails (inline: the width a thumbnail takes) sit side by side and watch the screen itself.
+function NearScreen({ estimate, zoom, scroller, inline, children }: { estimate: number; zoom: number; scroller?: React.RefObject<HTMLDivElement | null>; inline?: number; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const measured = useRef<{ height: number; zoom: number } | null>(null); // its height when last drawn, and at what zoom
+  const measured = useRef<{ height: number; width: number; zoom: number } | null>(null); // its size when last drawn, and at what zoom
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
     // Measured in the reader's own scroll box (the margin only counts there), from the newest report.
     const watch = new IntersectionObserver((entries) => {
       const entry = entries[entries.length - 1];
-      if (!entry.isIntersecting && el.offsetHeight) measured.current = { height: el.offsetHeight, zoom };
+      if (!entry.isIntersecting && el.offsetHeight) measured.current = { height: el.offsetHeight, width: el.offsetWidth, zoom };
       setNear(entry.isIntersecting);
-    }, { root: scroller.current, rootMargin: '150% 0px' });
+    }, { root: scroller?.current ?? null, rootMargin: '150% 0px' });
     watch.observe(el);
     return () => watch.disconnect();
   }, [scroller, zoom]);
   // Hidden, it keeps the room it took, scaled to the zoom now; never drawn yet, the room a page takes at this zoom.
   const room = measured.current ? Math.round(measured.current.height * (zoom / measured.current.zoom)) : estimate;
-  return <div ref={ref} style={near ? undefined : { minHeight: room }}>{near ? children : null}</div>;
+  const box: React.CSSProperties | undefined = inline ? { display: 'inline-flex', verticalAlign: 'top' } : undefined;
+  return <div ref={ref} style={near ? box : { ...box, minHeight: room, minWidth: inline && (measured.current?.width ?? inline) }}>{near ? children : null}</div>;
+}
+
+// The page thumbnails: each is drawn only near the screen and let go when far away (a 300-page book drew all 300 at once).
+function ThumbnailStrip({ document, page, onSelect }: { document: ReaderDocument; page: number; onSelect: (page: number) => void }) {
+  return (
+    <nav className="thumbnail-strip" aria-label="Page thumbnails">
+      {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
+        <NearScreen key={p} estimate={163} zoom={1} inline={145}>
+          <PdfThumbnail document={document} page={p} active={page === p} onSelect={() => onSelect(p)} />
+        </NearScreen>
+      ))}
+    </nav>
+  );
 }
 
 // Small canvas thumbnail for one page.
@@ -193,13 +208,7 @@ export default function PdfViewer(props: Props) {
   if (viewMode === 'continuous') {
     return (
       <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
-        {showThumbnails && (
-          <nav className="thumbnail-strip" aria-label="Page thumbnails">
-            {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
-              <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => { goTo(p); globalThis.document?.getElementById?.(`pdf-page-${p}`)?.scrollIntoView({ behavior: 'smooth' }); continuousRef.current?.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth' }); }} />
-            ))}
-          </nav>
-        )}
+        {showThumbnails && <ThumbnailStrip document={document} page={page} onSelect={(p) => { goTo(p); globalThis.document?.getElementById?.(`pdf-page-${p}`)?.scrollIntoView({ behavior: 'smooth' }); continuousRef.current?.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth' }); }} />}
         <div className="continuous-scroll" ref={continuousRef} style={{ overflowY: 'auto', maxHeight: '80vh' }}>
           {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
             <div key={p} data-page={p} id={`pdf-page-${p}`}>
@@ -218,13 +227,7 @@ export default function PdfViewer(props: Props) {
     const secondPage = Math.min(document.pageCount, page + 1);
     return (
       <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
-        {showThumbnails && (
-          <nav className="thumbnail-strip" aria-label="Page thumbnails">
-            {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
-              <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => goTo(p)} />
-            ))}
-          </nav>
-        )}
+        {showThumbnails && <ThumbnailStrip document={document} page={page} onSelect={goTo} />}
         <div className="two-page-spread" style={{ display: 'flex', gap: 16, overflowX: 'auto' }}>
           <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} />
           {secondPage !== page && (
@@ -238,13 +241,7 @@ export default function PdfViewer(props: Props) {
   // Single page (default).
   return (
     <div className={`viewer-body ${showThumbnails ? 'with-thumbnails' : ''}`}>
-      {showThumbnails && (
-        <nav className="thumbnail-strip" aria-label="Page thumbnails">
-          {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
-            <PdfThumbnail key={p} document={document} page={p} active={page === p} onSelect={() => goTo(p)} />
-          ))}
-        </nav>
-      )}
+      {showThumbnails && <ThumbnailStrip document={document} page={page} onSelect={goTo} />}
       <PdfPage {...pageProps} document={document} page={page} fitToken={fitToken} onFitZoom={onFitZoom} overlay={props.overlay} whole />
     </div>
   );
