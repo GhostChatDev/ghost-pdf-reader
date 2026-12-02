@@ -40,29 +40,26 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   // The drawing in progress on this page's one canvas: a new page, zoom or turn cancels it and waits for it to stop
   // before drawing again (turning pages faster than they draw showed "Cannot use the same canvas...").
   const drawing = useRef<{ cancel: () => void; promise: Promise<unknown> } | null>(null);
+  const drawnZoom = useRef(0); // the zoom last drawn at: a new zoom waits until zooming settles, then draws once
 
   useEffect(() => {
     if (!document.pdf) return;
     let alive = true;
     setError('');
-    void document.pdf.getPage(page).then(async (pdfPage) => {
+    // Sharp at every zoom: drawn with as many pixels as the screen shows (src/lib/render-scale.ts, loaded with the first page).
+    void Promise.all([document.pdf.getPage(page), import('../lib/render-scale')]).then(async ([pdfPage, { drawPage }]) => {
+      if (drawnZoom.current && drawnZoom.current !== zoom) await new Promise((settled) => setTimeout(settled, 150));
       if (!alive) return;
       const before = drawing.current;
       if (before) { before.cancel(); await before.promise.catch(() => {}); }
-      if (!alive) return;
-      const viewport = pdfPage.getViewport({ scale: zoom, rotation: (pdfPage.rotate + rotation) % 360 });
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      const context = canvas.getContext('2d');
-      if (!context) return;
-      const task = pdfPage.render({ canvas, canvasContext: context, viewport });
+      const drawn = alive && canvasRef.current && drawPage(pdfPage, canvasRef.current, zoom, rotation);
+      if (!drawn) return;
+      const { task, scale1 } = drawn;
       drawing.current = task;
       try { await task.promise; } finally { if (drawing.current === task) drawing.current = null; }
       if (!alive) return;
-      const scale1 = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
-      setSize({ width: viewport.width, height: viewport.height, pageWidth: scale1.width, pageHeight: scale1.height });
+      drawnZoom.current = zoom;
+      setSize(drawn.size);
       const text = await pdfPage.getTextContent() as TextContent;
       const next = text.items.filter((item): item is PdfTextItem => 'str' in item).map((item) => {
         const tx = scale1.transform;
