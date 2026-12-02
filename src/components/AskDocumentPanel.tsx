@@ -164,9 +164,9 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
             <div className="chat-bubble from-pip">
               <strong>Pip</strong>
               <p className="ai-answer">{entry.answer}</p>
-              <div className="citation-links" aria-label="Pages used for this answer">
+              {citedPages(entry.answer, pagesOf(entry.sources)).length > 0 && <div className="citation-links" aria-label="Pages used for this answer">
                 {citedPages(entry.answer, pagesOf(entry.sources)).map((pageNumber) => <button key={pageNumber} className="citation-chip" onClick={() => { onPage(pageNumber); onClose(); }}>Page {pageNumber} · Tap to view</button>)}
-              </div>
+              </div>}
               <details className="chat-sources">
                 <summary>Check the source</summary>
                 {onePerPage(entry.sources).map((source) => <div key={source.page} className="source-card"><b>Source · Page {source.page}</b><p>{source.text.slice(0, 300)}</p></div>)}

@@ -23,7 +23,8 @@ export const LIGHT_TASKS: ReadonlySet<TaskId> = new Set<TaskId>(['ask', 'explain
 export const taskFor = (id: string): AiTask | undefined => ACTIONS.find((a) => a.id === id);
 
 // The pages an answer cites ("(page 2)", "pages 1 and 2", "p. 3"), in the order it cites them, once each, if Pip read
-// them; an answer that names no page it read falls back to the pages it read. Ask Pip's chips open these pages.
+// them. An answer that names no page it read (a greeting) gets none (the owner, 1 Dec 2026: "greet warmly without page
+// chips"); the pages Pip read stay under "Check the source". Ask Pip's chips open these pages.
 export function citedPages(answer: string, read: number[]): number[] {
   const known = new Set(read);
   const cited: number[] = [];
@@ -33,5 +34,5 @@ export function citedPages(answer: string, read: number[]): number[] {
       if (known.has(page) && !cited.includes(page)) cited.push(page);
     }
   }
-  return cited.length ? cited : Array.from(new Set(read));
+  return cited;
 }
