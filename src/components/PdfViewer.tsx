@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fitZoomFor, isPicture } from '../lib/fit';
 import { usePinchZoom } from './usePinchZoom';
 import type { Layers } from '../lib/layers';
@@ -135,8 +135,10 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
 // Continuous view: a page is drawn only while it's within about a screen and a half of what you see, and let go when
 // you scroll far away (4 GB phones: a 300-page book drew all 300 pages at once). Its place keeps its last height, so
 // the scroll never jumps.
-// Thumbnails (inline: the width a thumbnail takes) sit side by side and watch the screen itself.
-function NearScreen({ estimate, zoom, scroller, inline, children }: { estimate: number; zoom: number; scroller?: React.RefObject<HTMLDivElement | null>; inline?: number; children: React.ReactNode }) {
+// Thumbnails (inline: the width a thumbnail takes) sit side by side and watch the screen itself. With keep, the children
+// stay (a thumbnail keeps its button, so Tab reaches every page) and are told through Near whether to draw.
+const Near = createContext(true);
+function NearScreen({ estimate, zoom, scroller, inline, keep, children }: { estimate: number; zoom: number; scroller?: React.RefObject<HTMLDivElement | null>; inline?: number; keep?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const measured = useRef<{ height: number; width: number; zoom: number } | null>(null); // its size when last drawn, and at what zoom
@@ -155,16 +157,20 @@ function NearScreen({ estimate, zoom, scroller, inline, children }: { estimate: 
   // Hidden, it keeps the room it took, scaled to the zoom now; never drawn yet, the room a page takes at this zoom.
   const room = measured.current ? Math.round(measured.current.height * (zoom / measured.current.zoom)) : estimate;
   const box: React.CSSProperties | undefined = inline ? { display: 'inline-flex', verticalAlign: 'top' } : undefined;
+  if (keep) return <div ref={ref} style={box}><Near.Provider value={near}>{children}</Near.Provider></div>;
   return <div ref={ref} style={near ? box : { ...box, minHeight: room, minWidth: inline && (measured.current?.width ?? inline) }}>{near ? children : null}</div>;
 }
 
 // The page thumbnails: each is drawn only near the screen and let go when far away (a 300-page book drew all 300 at once).
+// A waiting thumbnail takes the size of the first one drawn (an A4 page's until then), so wide pages don't make it jump.
 function ThumbnailStrip({ document, page, onSelect }: { document: ReaderDocument; page: number; onSelect: (page: number) => void }) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const onDrawn = useCallback((width: number, height: number) => setSize((now) => now ?? { width, height }), []);
   return (
     <nav className="thumbnail-strip" aria-label="Page thumbnails">
       {Array.from({ length: document.pageCount }, (_, i) => i + 1).map((p) => (
-        <NearScreen key={p} estimate={163} zoom={1} inline={145}>
-          <PdfThumbnail document={document} page={p} active={page === p} onSelect={() => onSelect(p)} />
+        <NearScreen key={p} estimate={163} zoom={1} inline={145} keep>
+          <PdfThumbnail document={document} page={p} active={page === p} size={size} onDrawn={onDrawn} onSelect={() => onSelect(p)} />
         </NearScreen>
       ))}
     </nav>
@@ -172,10 +178,11 @@ function ThumbnailStrip({ document, page, onSelect }: { document: ReaderDocument
 }
 
 // Small canvas thumbnail for one page.
-function PdfThumbnail({ document, page, active, onSelect }: { document: ReaderDocument; page: number; active: boolean; onSelect: () => void }) {
+function PdfThumbnail({ document, page, active, size, onDrawn, onSelect }: { document: ReaderDocument; page: number; active: boolean; size?: { width: number; height: number } | null; onDrawn?: (width: number, height: number) => void; onSelect: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const near = useContext(Near);
   useEffect(() => {
-    if (!document.pdf) return;
+    if (!document.pdf || !near) return;
     let alive = true;
     void document.pdf.getPage(page).then(async (pdfPage) => {
       if (!alive || !ref.current) return;
@@ -183,14 +190,15 @@ function PdfThumbnail({ document, page, active, onSelect }: { document: ReaderDo
       const canvas = ref.current;
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
+      onDrawn?.(canvas.width, canvas.height);
       const ctx = canvas.getContext('2d');
       if (ctx) await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
     });
     return () => { alive = false; };
-  }, [document, page]);
+  }, [document, page, near, onDrawn]);
   return (
     <button className={`thumbnail-btn ${active ? 'active' : ''}`} onClick={onSelect} aria-label={`Go to page ${page}`} aria-current={active ? 'page' : undefined}>
-      <canvas ref={ref} aria-hidden="true" />
+      {near ? <canvas ref={ref} aria-hidden="true" /> : <span aria-hidden="true" style={{ display: 'inline-block', ...(size ?? { width: 108, height: 152 }) }} />}
       <span className="thumbnail-label">P. {page}</span>
     </button>
   );

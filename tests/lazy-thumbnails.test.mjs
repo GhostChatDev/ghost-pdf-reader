@@ -25,3 +25,13 @@ test('the thumbnails watch the screen, not the continuous view\'s own scroll box
   // Thumbnails sit side by side; a waiting one keeps a thumbnail's room so the strip never jumps.
   assert.match(near, /\binline\b/);
 });
+
+// Review fixes: a waiting thumbnail is still its button (Tab reaches every page), sized like the drawn ones.
+test('a thumbnail far from the screen keeps its button and a thumbnail-sized room', () => {
+  const strip = source.slice(source.indexOf('function ThumbnailStrip'));
+  const near = strip.match(/<NearScreen\b[^<>]*>/)?.[0] ?? '';
+  assert.match(near, /\bkeep\b/, 'the strip keeps each thumbnail button while it is not drawn');
+  assert.match(strip, /<PdfThumbnail\b[^>]*\bsize=\{size\}[^>]*onDrawn=/, 'a waiting thumbnail takes the size the drawn ones have');
+  const thumb = source.slice(source.indexOf('function PdfThumbnail'));
+  assert.match(thumb, /useContext\(Near\)/, 'a thumbnail draws only when NearScreen says it is near');
+});
