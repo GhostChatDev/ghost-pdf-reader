@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { undoRedoKey } from './lib/keys';
 import { clampZoom } from './lib/fit';
 import { addPhotoLayer, defaultLayers, LAYERS_STORAGE_KEY, loadAllLayers, removeLayer, savePageLayers, type Layers } from './lib/layers';
 import { deletePhoto, PHOTO_FULL, PHOTO_UNREADABLE, preparePhoto, savePhoto } from './lib/layer-photos';
@@ -300,6 +301,9 @@ export default function App() {
     setDrawings(savePageDrawings(drawingKey, [...strokes, last]));
     setRedoStack((current) => current.slice(0, -1));
   }
+  // The keyboard's undo and redo call the newest functions (this page, its strokes), never ones from an earlier render.
+  const undoRef = useRef(undoDrawing); undoRef.current = undoDrawing;
+  const redoRef = useRef(redoDrawing); redoRef.current = redoDrawing;
 
   const pageCount = active?.kind === 'pdf' ? active.pageCount : 1;
   const goToPage = useCallback((value: number) => {
@@ -336,6 +340,8 @@ export default function App() {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && active) { event.preventDefault(); setSearchOpen(true); return; }
+      const edit = undoRedoKey(event);
+      if (edit && active?.kind === 'pdf') { event.preventDefault(); (edit === 'undo' ? undoRef : redoRef).current(); return; }
       if (event.ctrlKey || event.metaKey || event.altKey || !active) return;
       if (event.key === '/') { event.preventDefault(); setSearchOpen(true); }
       else if (active.kind !== 'pdf') return;
