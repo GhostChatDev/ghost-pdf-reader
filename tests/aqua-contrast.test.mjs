@@ -54,3 +54,17 @@ test('in dark mode, Ask Pip\'s "Free answer" line gets a light aqua', () => {
   const body = rule(chat, 'html[data-theme="dark"] .pip-chat .ai-help summary, html[data-theme="dark"] .chat-sources summary, html[data-theme="dark"] .pip-chat .ai-billing');
   readable(hex(body, 'color'), darkBubble, 'dark-mode "Free answer" line');
 });
+
+// Review of #77: the darker aqua also colours text on dark surfaces in dark mode ("Add More", the welcome eyebrow,
+// the pen badge, the upload card's title, the chosen settings tone): 3.48:1 fell to 3.02:1 on the dark cards. Those
+// texts take a light aqua there, the same rule and colour as PR #76.
+test('in dark mode, aqua text on the dark surfaces is a light aqua', () => {
+  const dark = rule(theme, 'html[data-theme="dark"]');
+  const body = rule(theme, 'html[data-theme="dark"] :is(.add-more,.pen-badge,.intro-pen,.eyebrow,.welcome-eyebrow,.upload-card strong,.settings-tone[aria-checked="true"])');
+  const name = body.match(/color\s*:\s*var\((--[\w-]+)\)/);
+  assert.ok(name, 'dark-mode aqua text needs its own colour');
+  const colour = hex(dark, name[1]);
+  readable(colour, hex(dark, '--surface'), 'dark-mode aqua text on the dark cards');
+  readable(colour, hex(dark, '--surface-raised'), 'dark-mode aqua text on the library');
+  readable(colour, hex(dark, '--bg'), 'dark-mode aqua text on the page');
+});

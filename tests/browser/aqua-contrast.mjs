@@ -58,8 +58,8 @@ try {
     await page.waitForTimeout(600);
     if (device === 'ipad') await check('Open PDF button (white on aqua)', '.top-open');
     await library(true);
-    // Dark mode's aqua text is PR #76's lighter aqua; here only light mode's aqua text on cream is measured.
-    if (theme === 'light') await check('Add More (aqua on cream)', '.add-more');
+    // Light: aqua on cream. Dark: the lighter aqua text on the dark cards (the darker aqua alone gave 3.02:1).
+    await check(theme === 'light' ? 'Add More (aqua on cream)' : 'Add More (light aqua on the dark card)', '.add-more');
     await shot('home');
     await library(false);
     await page.locator('input[type=file]').first().setInputFiles({ name: 'Guide.pdf', mimeType: 'application/pdf', buffer: pdf() });
