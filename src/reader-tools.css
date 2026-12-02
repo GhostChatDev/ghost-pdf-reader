@@ -20,7 +20,7 @@
 /* Each drawing tool's name under its icon (30 Nov 2026: three tools wore the same brush, so a sticky note passed for one). */
 .drawing-tools .tool-button{width:auto;min-width:44px;height:auto;min-height:44px;padding:5px 3px 3px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tool-name{font-size:10px;line-height:1.1;font-weight:600;color:var(--muted);white-space:nowrap}
-.drawing-tools .active .tool-name{color:var(--ink)}
+.drawing-tools .active .tool-name,.drawing-tools .icon-button:hover .tool-name,.brushes-toggle[aria-expanded="true"] .tool-name{color:var(--ink)}
 @media (max-width:760px){.drawing-tools .tool-button{width:auto;min-width:40px}}
 /* Asked in PipReader, never the browser's own boxes: Clear page and Delete layer, then the sticky note's box. */
 .ask-first{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
