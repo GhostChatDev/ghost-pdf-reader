@@ -102,6 +102,7 @@
   box-shadow: 3px 3px 0 #2D3130;
   font-size: 15px;
   line-height: 1.45;
+  overflow-wrap: anywhere; /* a long link stays inside its bubble instead of sliding the chat sideways */
 }
 
 .chat-bubble > strong {

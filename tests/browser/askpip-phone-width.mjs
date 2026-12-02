@@ -8,6 +8,8 @@ import { chromium } from 'playwright';
 
 const BASE = process.env.APP_URL || 'http://localhost:4173/';
 const NAME = '_OceanofPDF.com_Confidential_-_John_nolan.pdf';
+// Review, 2 Dec 2026: a long link with no spaces in a question or answer ran out of its bubble and slid the chat sideways.
+const LINK = 'https://www.example.com/a/long/path/without/any/spaces/that/a/student/might/paste/into/the/chat?id=1234567890';
 function onePagePdf() {
   const s = 'BT /F1 18 Tf 60 760 Td (Chapter one.) Tj ET';
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${s.length} >>\nstream\n${s}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
@@ -29,22 +31,28 @@ try {
       const context = await browser.newContext({ viewport, hasTouch: true, isMobile: phone, deviceScaleFactor: 2 });
       await context.addInitScript((t) => { try { localStorage.setItem('pipreader.introSeen', '1'); sessionStorage.setItem('pipreader.theme', JSON.stringify(t)); } catch { /* ignore */ } }, theme);
       const page = await context.newPage();
+      await page.route('**/api/ask-document', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ answer: `See ${LINK} (page 1).` }) }));
       await page.goto(BASE);
       await page.locator('input[type=file]').first().setInputFiles({ name: NAME, mimeType: 'application/pdf', buffer: onePagePdf() });
       await page.locator('.pdf-stage canvas').first().waitFor();
       await page.getByRole('button', { name: 'Ask Pip' }).first().click();
       await page.locator('.pip-chat').waitFor();
+      await page.getByRole('checkbox', { name: /I agree to send document excerpts/ }).check();
+      await page.getByRole('textbox', { name: 'Ask your PDF anything' }).fill(LINK);
+      await page.getByRole('button', { name: 'Send' }).click();
+      await page.locator('.ai-answer').waitFor();
       await page.waitForTimeout(500);
       const m = await page.evaluate(() => {
         const p = document.querySelector('.pip-chat').getBoundingClientRect();
         const doc = document.querySelector('.pip-chat-doc');
-        return { left: Math.round(p.left), right: Math.round(p.right), scrollLeft: document.querySelector('.pip-chat-backdrop').scrollLeft, shortened: doc.scrollWidth > doc.clientWidth, docRight: Math.round(doc.getBoundingClientRect().right) };
+        return { left: Math.round(p.left), right: Math.round(p.right), scrollLeft: document.querySelector('.pip-chat-backdrop').scrollLeft, shortened: doc.scrollWidth > doc.clientWidth, docRight: Math.round(doc.getBoundingClientRect().right), listSlides: document.querySelector('.pip-chat-list').scrollWidth > document.querySelector('.pip-chat-list').clientWidth, spills: [...document.querySelectorAll('.chat-bubble p')].filter((el) => el.scrollWidth > el.clientWidth + 1).length };
       });
       const tag = `${name} ${theme}`;
       if (m.right !== viewport.width) failures.push(`${tag}: the panel should end at the screen's right edge ${viewport.width} (${JSON.stringify(m)})`);
       if (phone && m.left !== 0) failures.push(`${tag}: on a phone the panel should start at 0 (${JSON.stringify(m)})`);
       if (m.scrollLeft !== 0) failures.push(`${tag}: the panel slid sideways (${JSON.stringify(m)})`);
       if (m.docRight > m.right) failures.push(`${tag}: the file name runs past the panel (${JSON.stringify(m)})`);
+      if (m.listSlides || m.spills) failures.push(`${tag}: a long link ran out of its bubble (${JSON.stringify(m)})`);
       if (phone && !m.shortened) failures.push(`${tag}: the long name should be shortened with "…" (${JSON.stringify(m)})`);
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}-${theme}.png` });
       await context.close();
@@ -54,4 +62,4 @@ try {
   await browser.close();
 }
 assert.deepEqual(failures, [], failures.join('\n'));
-console.log('Ask Pip with a long file name: fits the screen on phones (412, 390) and iPad, light and dark; the name is shortened');
+console.log('Ask Pip with a long file name: fits the screen on phones (412, 390) and iPad, light and dark; the name is shortened, and long links stay inside their bubbles');
