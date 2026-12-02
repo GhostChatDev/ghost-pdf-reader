@@ -43,3 +43,13 @@ test('a new file opens at fit-to-width: fitting is on by default and opening a f
   assert.equal(fitZoomFor(a4, { width: 358, height: 560 }, false), 0.6, 'phone: the width, not the whole page');
   assert.equal(fitZoomFor(a4, { width: 992, height: 1246 }, false), 1.5, 'iPad: the width, up to 150%');
 });
+
+test('turning the screen forgets the old fit, so Zoom out never goes under the fit of the new screen', () => {
+  // Review of #67: a picture fitted at 36% on an iPad held upright, then turned sideways (fit 53%): Zoom out still went
+  // down to 36%, a tiny page in the owner's 34-46% range. A new width drops the floor back to 60% until the next fit.
+  const effect = app.match(/useEffect\(\(\) => \{[^\n]*innerWidth[^\n]*setFitFloor\(0\)[^\n]*\}, \[\]\);/);
+  assert.ok(effect, 'App listens for a new screen width and resets the fit floor');
+  assert.match(effect[0], /addEventListener\('resize'/);
+  assert.match(effect[0], /removeEventListener\('resize'/);
+  assert.match(effect[0], /innerWidth !== width/, 'only a new width: a phone bar sliding in changes the height only');
+});

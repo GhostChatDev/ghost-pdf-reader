@@ -311,6 +311,8 @@ export default function App() {
   // The last fit on this screen: Zoom out stops there when it is under 60% (zoomOut in src/lib/fit.ts).
   const [fitFloor, setFitFloor] = useState(0);
   const fitZoom = useCallback((value: number, fitted?: boolean) => { setZoom(clampZoom(value)); if (fitted) setFitFloor(clampZoom(value)); }, []);
+  // A turned or resized screen: that fit was for the old width, so back to 60% until the next fit (W or opening a file).
+  useEffect(() => { let width = window.innerWidth; const onResize = () => { if (window.innerWidth !== width) { width = window.innerWidth; setFitFloor(0); } }; window.addEventListener('resize', onResize); return () => window.removeEventListener('resize', onResize); }, []);
   // Full screen (the owner, 29 Nov 2026: "hide tabs to make full screen on PDFs"): the bars and the library hide, only the
   // document is left, refitted to the bigger space; the browser's own full screen too, where it allows it. Escape leaves.
   const [fullScreen, setFullScreen] = useState(false);
