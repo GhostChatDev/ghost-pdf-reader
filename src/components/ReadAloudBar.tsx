@@ -12,10 +12,10 @@ type SpeechWindow = Window & { __pipSpeech?: (e: NativeEvent) => void };
 // Turning the page yourself starts reading there; "Read from here" on selected text starts at its sentence (`start`).
 // Closing the bar stops the voice.
 // Settings (lib/settings.ts): followPages off leaves the page where it is; showSentence off hides the words.
-export type ReadStart = { page: number; text: string; n: number };
+export type ReadStart = { page: number; text: string; at: number; n: number };
 export default function ReadAloudBar({ document, page, onPage, onClose, followPages = true, showSentence = true, start }: { document: ReaderDocument; page: number; onPage: (page: number) => void; onClose: () => void; followPages?: boolean; showSentence?: boolean; start?: ReadStart | null }) {
   const pdf = document.kind === 'pdf';
-  const [from, setFrom] = useState({ page: start?.page ?? (pdf ? page : 1), n: 0, text: start?.text ?? '' });
+  const [from, setFrom] = useState({ page: start?.page ?? (pdf ? page : 1), n: 0, text: start?.text ?? '', at: start?.at ?? -1 });
   const sentences = useMemo(() => sentencesFrom(document.text, from.page), [document.text, from]);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -31,7 +31,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
   const started = useRef(start?.n);
 
   useEffect(() => {
-    const first = from.text ? sentenceAt(sentences, from.page, from.text) : 0;
+    const first = from.text ? sentenceAt(sentences, from.page, from.text, from.at) : 0;
     setProblem(''); setIndex(first); setFinished(false);
     if (!sentences.length) { setPlaying(false); setProblem('There’s no text to read from this page on.'); return; }
     const w = window as SpeechWindow;
@@ -63,20 +63,20 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
 
   // You turned the page: read from there.
   useEffect(() => {
-    if (pdf && page !== shown.current) { shown.current = page; setFrom((f) => ({ page, n: f.n + 1, text: '' })); }
+    if (pdf && page !== shown.current) { shown.current = page; setFrom((f) => ({ page, n: f.n + 1, text: '', at: -1 })); }
   }, [page, pdf]);
   // Read from here, with the bar already open: start again at the chosen sentence.
   useEffect(() => {
     if (!start || start.n === started.current) return;
     started.current = start.n;
-    setFrom((f) => ({ page: start.page, n: f.n + 1, text: start.text }));
+    setFrom((f) => ({ page: start.page, n: f.n + 1, text: start.text, at: start.at }));
   }, [start]);
 
   const toggle = () => {
     const r = reader.current;
     if (!r) return;
     if (playing) { r.pause(); setPlaying(false); }
-    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1, text: '' })); } // read again from the page on screen
+    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1, text: '', at: -1 })); } // read again from the page on screen
     else { setProblem(''); r.resume(); setPlaying(true); }
   };
   const changeRate = (value: number) => {

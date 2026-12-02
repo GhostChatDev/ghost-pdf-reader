@@ -51,8 +51,9 @@ export function sentencesFrom(text: string, fromPage = 1, maxChars = MAX_QUEUED_
 
 // "Read from here": the sentence on `page` that holds the start of the selected text. Spaces and line breaks are left
 // out on both sides (a selection over two lines of a PDF has a line break, or no space at all, where the text has one).
-// Not found: the page's first sentence, never the book's.
-export function sentenceAt(sentences: Sentence[], page: number, selection: string): number {
+// `at`: where on the page the selection starts (letters before it, spaces left out), so a word that is also in an
+// earlier sentence is not taken for that one; used only when the words are there. Not found: the page's first sentence.
+export function sentenceAt(sentences: Sentence[], page: number, selection: string, at = -1): number {
   const first = sentences.findIndex((s) => s.page === page);
   const bare = (t: string) => t.replace(/\s+/g, '').toLocaleLowerCase();
   const want = bare(selection).slice(0, 40);
@@ -60,8 +61,8 @@ export function sentenceAt(sentences: Sentence[], page: number, selection: strin
   const ends: number[] = [];
   let joined = '';
   for (let i = first; i < sentences.length && sentences[i].page === page; i++) { joined += bare(sentences[i].text); ends.push(joined.length); }
-  const at = joined.indexOf(want);
-  return at < 0 ? first : first + ends.findIndex((end) => at < end);
+  const hit = at >= 0 && joined.startsWith(want, at) ? at : joined.indexOf(want);
+  return hit < 0 ? first : first + ends.findIndex((end) => hit < end);
 }
 
 // The document's language (as Ghost Chat's read aloud does it): its script, or common words for Latin and Cyrillic.

@@ -36,7 +36,7 @@ test('the selection bar has Read from here, and App opens the bar there', () => 
   const viewer = readFileSync('src/components/PdfViewer.tsx', 'utf8');
   const bar = viewer.match(/selection-bar">([\s\S]*?)<\/div>\}/)?.[1] ?? '';
   assert.match(bar, />Read from here</, 'the selection bar has a Read from here button');
-  assert.match(bar, /onReadFrom(\?\.)?\(page, selected\)/, 'it hands over the page and the selected text');
+  assert.match(bar, /onReadFrom(\?\.)?\(page, selected[,)]/, 'it hands over the page and the selected text');
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /onReadFrom=\{/, 'App listens for Read from here');
   assert.match(app, /<ReadAloudBar key=\{`read-\$\{active\.id\}`\}.*\bstart=\{readFrom\}/, 'App gives the bar where to start');
@@ -46,4 +46,22 @@ test('the bar starts at the chosen sentence, not at the first one of the page', 
   const bar = readFileSync('src/components/ReadAloudBar.tsx', 'utf8');
   assert.match(bar, /sentenceAt\(/, 'the bar looks the sentence up');
   assert.ok(!/r\.start\(0,/.test(bar), 'the bar always started at r.start(0, ...)');
+});
+
+// Review (2 Dec): a word that is also in an earlier sentence of the page ("Pip" in "Then Pip reads on.") started at the
+// earlier sentence. The page tells where on it the selection starts (letters before it, spaces left out), and that wins.
+test('a word that is also in an earlier sentence: where it was selected counts', () => {
+  const all = speech.sentencesFrom('Page 1\nPip opens the book. Then Pip reads on.\n\n', 1);
+  const at = 'Pipopensthebook.Then'.length; // letters before the selected "Pip"
+  assert.equal(all[speech.sentenceAt(all, 1, 'Pip', at)]?.text, 'Then Pip reads on.');
+  assert.equal(all[speech.sentenceAt(all, 1, 'Pip', 3)]?.text, 'Pip opens the book.', 'a place that does not hold the words is not trusted');
+  assert.equal(all[speech.sentenceAt(all, 1, 'Pip')]?.text, 'Pip opens the book.', 'no place known: the first match, as before');
+});
+
+test('Read from here is only on the page the selection was made on, and passes where on the page it starts', () => {
+  const viewer = readFileSync('src/components/PdfViewer.tsx', 'utf8');
+  const bar = viewer.match(/selection-bar">([\s\S]*?)<\/div>\}/)?.[1] ?? '';
+  assert.match(bar, /onReadFrom && \(whole \|\| picked\?\.text === selected\)/, 'continuous and two-page views show the bar on every page: only the page with the selection offers Read from here');
+  assert.match(bar, /onReadFrom\(page, selected, picked\?\.text === selected \? picked\.at : -1\)/, 'it hands over where on the page the selection starts');
+  assert.match(readFileSync('src/components/ReadAloudBar.tsx', 'utf8'), /sentenceAt\(sentences, from\.page, from\.text, from\.at\)/, 'the bar uses that place');
 });
