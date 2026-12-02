@@ -36,7 +36,7 @@ export type ReaderDocument = {
   openedAt?: number; // when it was last opened (the home screen and the library say "2 hours ago")
 };
 import { extensions, fileProblem } from './search';
-import { imageExtensions, imageFileToPdf } from './image-pdf';
+import { imageExtensions } from './image-pdf';
 export { extensions, matchingPage, matchingSnippets, textOfPage } from './search';
 export const accept = extensions.map((extension) => `.${extension}`).join(',');
 
@@ -79,7 +79,7 @@ export async function parseDocument(file: File, password?: string): Promise<Read
     let pdf: PDFDocumentProxy;
     try {
       // Images become a one-page PDF in the browser, so zoom, drawing and export all work on them.
-      const data = pages ? pages.pdf : isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
+      const data = pages ? pages.pdf : isImage ? await (await import('./picture-quality')).imageFileToPdf(file) : await file.arrayBuffer();
       pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
     } catch (error) {
       const err = error as { name?: string; code?: number; message?: string };
