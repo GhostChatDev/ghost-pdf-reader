@@ -304,6 +304,7 @@ export default function App() {
   // The keyboard's undo and redo call the newest functions (this page, its strokes), never ones from an earlier render.
   const undoRef = useRef(undoDrawing); undoRef.current = undoDrawing;
   const redoRef = useRef(redoDrawing); redoRef.current = redoDrawing;
+  useEffect(() => { setRedoStack([]); }, [drawingKey]); // what was taken back belongs to its own page: never redone on another
 
   const pageCount = active?.kind === 'pdf' ? active.pageCount : 1;
   const goToPage = useCallback((value: number) => {
@@ -341,7 +342,7 @@ export default function App() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && active) { event.preventDefault(); setSearchOpen(true); return; }
       const edit = undoRedoKey(event);
-      if (edit && active?.kind === 'pdf') { event.preventDefault(); (edit === 'undo' ? undoRef : redoRef).current(); return; }
+      if (edit && active?.kind === 'pdf' && drawOpen && settings.editTools) { event.preventDefault(); (edit === 'undo' ? undoRef : redoRef).current(); return; }
       if (event.ctrlKey || event.metaKey || event.altKey || !active) return;
       if (event.key === '/') { event.preventDefault(); setSearchOpen(true); }
       else if (active.kind !== 'pdf') return;
@@ -357,7 +358,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, page, goToPage, fullScreen, toggleFullScreen]);
+  }, [active, page, goToPage, fullScreen, toggleFullScreen, drawOpen, settings.editTools]);
 
   async function importFiles(files: FileList | File[]) {
     setError(''); setLoading(true); setPanel('');

@@ -34,3 +34,9 @@ test('the reader calls it after the typing guard, through refs so it never undoe
   assert.match(app, /undoRef\.current\s*=\s*undoDrawing/);
   assert.match(app, /redoRef\.current\s*=\s*redoDrawing/);
 });
+
+test('the keys work only where the Undo and Redo buttons are, and a redo stays on its own page', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /if \(edit && active\?\.kind === 'pdf' && drawOpen && settings\.editTools\)/, 'just reading, Cmd+Z never erases a drawing');
+  assert.match(app, /useEffect\(\(\) => \{ setRedoStack\(\[\]\); \}, \[drawingKey\]\)/, 'a new page or file starts with nothing to redo');
+});
