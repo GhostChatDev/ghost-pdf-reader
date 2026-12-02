@@ -17,13 +17,29 @@ test('the page note is shown on a page with no text, and only on a PDF that is n
   assert.match(viewer, /!isPicture\(document\.file\) && !textOfPage\(document\.text, page\) && <Suspense fallback=\{null\}><ScanNote /);
   const note = readFileSync(new URL('../src/components/ScanNote.tsx', import.meta.url), 'utf8');
   assert.match(note, /className="scan-notice"/);
-  assert.match(note, /This page is a scanned picture/);
+  assert.match(note, /No readable text on this page/);
 });
 
 test('search flags a partly scanned book and a fully scanned one', () => {
-  assert.match(scanNote(partly), /2 of 4 pages are scanned pictures/);
-  assert.match(scanNote('Page 1\n\n\nPage 2\n\n\n'), /This book is scanned/);
+  assert.match(scanNote(partly), /2 of 4 pages have no readable text/);
+  assert.match(scanNote('Page 1\n\n\nPage 2\n\n\n'), /This book has no readable text/);
   assert.equal(scanNote('Page 1\nAll text.\n\n'), '');
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /<ScanNote text=\{active\.text\} \/>/);
+});
+
+// Review: books often have truly blank pages (the back of a title page). A page with no text is not always a scan, so
+// the notes must not tell the reader a blank page "is a scanned picture" or that a book with 3 blank pages is part-scanned.
+test('a page with no text is called blank or scanned, never certainly a scan', () => {
+  const note = readFileSync(new URL('../src/components/ScanNote.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(note, /This page is a scanned picture/);
+  assert.match(note, /blank or a scanned picture/);
+  assert.match(scanNote(partly), /^2 of 4 pages have no readable text \(blank or scanned pictures\)/);
+  assert.match(scanNote('Page 1\n\n\nPage 2\n\n\n'), /^This book has no readable text \(it’s probably scanned pictures\)/);
+});
+
+// Review: the page note was drawn over the bottom of the page, hiding the scan's last lines. It goes under the page.
+test('the page note sits under the page, not over the scanned picture', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.pdf-page-wrap>\.scan-notice\{position:static;transform:none;/);
 });
