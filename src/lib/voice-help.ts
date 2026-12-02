@@ -33,15 +33,20 @@ export function deviceOf(ua: string, touchPoints = 0): Device {
   return 'windows';
 }
 
-// The browser's voices. Chrome fills the list late (a voiceschanged event), so wait a moment before deciding there
-// are none. Answers once; returns a function that stops waiting.
+// The voices that can read a language, any region ('ja-JP' also matches Android's 'ja_JP').
+export const voicesFor = (voices: SpeechSynthesisVoice[], lang: string) => voices.filter((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === lang.toLowerCase().split('-')[0]);
+
+// The browser's voices (for `lang` when given: only English voices read a Japanese book in silence). Chrome fills the
+// list late (a voiceschanged event), so wait a moment before deciding there are none. Answers once; returns a function
+// that stops waiting.
 type Voices = { getVoices(): SpeechSynthesisVoice[]; addEventListener?(type: string, fn: () => void): void; removeEventListener?(type: string, fn: () => void): void };
-export function watchVoices(synth: Voices, answer: (voices: SpeechSynthesisVoice[]) => void, ms = 1500): () => void {
-  const now = synth.getVoices();
+export function watchVoices(synth: Voices, answer: (voices: SpeechSynthesisVoice[]) => void, ms = 1500, lang = ''): () => void {
+  const usable = () => (lang ? voicesFor(synth.getVoices(), lang) : synth.getVoices());
+  const now = usable();
   if (now.length) { answer(now); return () => {}; }
   const done = () => { clearTimeout(timer); synth.removeEventListener?.('voiceschanged', changed); };
-  const changed = () => { const v = synth.getVoices(); if (v.length) { done(); answer(v); } };
-  const timer = setTimeout(() => { done(); answer(synth.getVoices()); }, ms);
+  const changed = () => { const v = usable(); if (v.length) { done(); answer(v); } };
+  const timer = setTimeout(() => { done(); answer(usable()); }, ms);
   synth.addEventListener?.('voiceschanged', changed);
   return done;
 }

@@ -66,7 +66,7 @@ test("the reader's own device is shown first (an iPad says it's a Mac but has to
 
 test('the bar checks for voices at the start and opens the help when speaking fails', () => {
   const bar = read('src/components/ReadAloudBar.tsx');
-  assert.match(bar, /getVoices\(\)\.length/, 'no voice at the start: the help watches for one');
+  assert.match(bar, /getVoices\(\)/, 'no voice at the start: the help watches for one');
   assert.match(bar, /else \{ setPlaying\(false\);[^\n]*setHelp\('open'\)/, 'a speech error opens the help');
 });
 
@@ -78,4 +78,25 @@ test('the help is a lazy import: only VoiceHelp.tsx loads the steps, and only th
     assert.doesNotMatch(src, /^import\s+(?!type\b)[^;]*from\s+'[./]*(components\/)?VoiceHelp'/m, `${file} loads VoiceHelp at startup`);
     if (!file.endsWith('VoiceHelp.tsx')) assert.doesNotMatch(src, /^import\s+(?!type\b)[^;]*from\s+'[./]*lib\/voice-help'/m, `${file} loads the steps at startup`);
   }
+});
+
+// Review fix: a device with voices, but none in the book's language (only English voices, a Japanese book), reads it in
+// silence. That needs the steps too, and they say which language to add.
+test("voices only in another language: the help is needed for this book's language", async () => {
+  const { watchVoices } = await help();
+  const english = await new Promise((done) => watchVoices(fakeSynth([voice]), done, 80, 'en-GB'));
+  assert.equal(english.length, 1, 'an en-US voice can read an en-GB book');
+  const synth = fakeSynth([voice]);
+  const japanese = await new Promise((done) => watchVoices(synth, done, 80, 'ja-JP'));
+  assert.deepEqual(japanese, [], 'no voice can read a Japanese book');
+  assert.equal(synth.listeners.size, 0);
+  const android = await new Promise((done) => watchVoices(fakeSynth([voice], [voice, { name: 'ja', lang: 'ja_JP' }], 20), done, 1000, 'ja-JP'));
+  assert.equal(android.length, 1, "a Japanese voice that arrives late (Android names it ja_JP) is waited for");
+});
+
+test("the bar checks for a voice in the document's language and tells the help which one", () => {
+  const bar = read('src/components/ReadAloudBar.tsx');
+  assert.match(bar, /!pickVoice\(synth\.getVoices\(\), lang\)\) setHelp/, 'no voice for this language: the help watches for one');
+  assert.match(bar, /<VoiceHelp [^>]*lang=/);
+  assert.match(read('src/components/VoiceHelp.tsx'), /DisplayNames/, 'the steps name the language');
 });

@@ -53,8 +53,9 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
       },
     });
     reader.current = r;
-    // No voice yet (Chrome fills the list late): the help waits a moment, then offers the steps if there's still none.
-    if (!native && synth && !synth.getVoices().length) setHelp((h) => h || 'watch');
+    // No voice for this language yet (Chrome fills the list late; an English-only device reads a Japanese book in
+    // silence): the help waits a moment, then offers the steps if there's still none.
+    if (!native && synth && !pickVoice(synth.getVoices(), lang)) setHelp((h) => h || 'watch');
     w.__pipSpeech = (e) => r.handle(e);
     r.start(0, rateNow.current);
     setPlaying(true);
@@ -93,7 +94,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
       {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
     </p>
     {/* before the close button, which stays the bar's last child (read-aloud.css, phones) */}
-    {help && <Suspense fallback={null}><VoiceHelp open={help === 'open'} onClose={() => setHelp('')} /></Suspense>}
+    {help && <Suspense fallback={null}><VoiceHelp lang={detectLanguage(document.text)} open={help === 'open'} onClose={() => setHelp('')} /></Suspense>}
     <button className="icon-button" onClick={onClose} aria-label="Stop reading and close"><X size={18} /></button>
   </section>;
 }
