@@ -264,7 +264,7 @@ export function handleDrawingPointerDown(
   ev: DrawingPointerEventInput,
   cfg: DrawingEngineConfig
 ): { prevented: boolean; captured: boolean } {
-  if (cfg.tool === 'select') return { prevented: false, captured: false };
+  if (cfg.tool === 'select' || cfg.tool === 'pick') return { prevented: false, captured: false }; // Pick: PickLayer's own
   const pType = normalizePointerType(ev.pointerType, ev.pressure);
   const now = ev.now ?? Date.now();
   if (pType === 'pen') {

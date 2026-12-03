@@ -5,7 +5,12 @@ import { BRUSHES, brushLook, brushWidth, isLibraryBrush } from '../lib/brushes';
 import { BACKGROUND, addLayer, backgroundOf, defaultLayers, drawOnActive, fitInside, layerStack, moveLayer, opacityOf, photosOf, renameLayer, setActive, setBackground, setFill, setOpacity, toggleLayer, type Layers } from '../lib/layers';
 import { usePhotoUrls } from '../lib/layer-photos';
 import { scrollPageBy } from './usePinchZoom';
-const PickLayer = lazy(() => import('./PickLayer')); // Pick: loaded the first time it is used
+// Pick: loaded the first time it is used. Offline, or after a new version went live, that load can fail: say so on the
+// page instead of taking the whole reader down.
+const PickLayer = lazy(() => import('./PickLayer').catch(() => ({ default: PickUnavailable })));
+function PickUnavailable() {
+  return <p className="layer-note" role="alert" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 5 }}>Pick could not load. Check your internet connection, then reload PipReader.</p>;
+}
 
 import {
   createDrawingEngineState,

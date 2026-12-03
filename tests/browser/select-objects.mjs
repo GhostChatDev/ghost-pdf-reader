@@ -71,6 +71,34 @@ try {
       await context.close();
     }
   }
+  // Review fixes. Pick's code loads the first time it is used. While it loads (slow), a line drawn must not appear; when
+  // the load fails (offline, or an old file gone after a new version went live), the reader stays up and says so.
+  for (const [mode, handle] of [['slow', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); }], ['offline', (route) => route.abort()]]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); // page.route sees the files
+    await context.addInitScript(() => { try { localStorage.setItem('pipreader.introSeen', '1'); } catch { /* ignore */ } });
+    const page = await context.newPage();
+    await page.route(/PickLayer[^/]*\.js/, handle);
+    await page.goto(BASE);
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'Blank.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await page.locator('svg.drawing-layer').first().waitFor();
+    await page.getByRole('button', { name: 'Draw', exact: true }).filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: 'Select drawings, notes and pictures' }).click();
+    const box = await page.locator('svg.drawing-layer').first().boundingBox();
+    await page.mouse.move(box.x + 60, box.y + 80); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 60 + i * 12, box.y + 80 + i * 8);
+    await page.mouse.up();
+    if (mode === 'slow') {
+      await page.locator('svg.pick-layer').first().waitFor();
+      assert.equal(await page.locator('svg.drawing-layer g[data-tool]').count(), 0, 'slow load: a stroke with Pick on draws no line');
+    } else {
+      await page.getByText('Pick could not load. Check your internet connection, then reload PipReader.').waitFor({ timeout: 5000 });
+      assert.equal(await page.getByText('Something went wrong on this screen.').count(), 0, 'offline: the reader stays up');
+      assert.equal(await page.locator('svg.drawing-layer').count() > 0, true, 'offline: the page is still there');
+    }
+    if (SHOT) await page.screenshot({ path: `${SHOT}/phone-pick-${mode}.png` });
+    console.log(`ok phone pick ${mode}`);
+    await context.close();
+  }
 } catch (error) {
   console.log(`FAIL: ${error instanceof Error ? error.message.split('\n')[0] : error}`);
   process.exitCode = 1;

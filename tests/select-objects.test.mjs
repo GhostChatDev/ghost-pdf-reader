@@ -61,10 +61,35 @@ test('Delete removes the selected lines and notes, and the selected picture (its
 test('the drawing toolbar has a Pick tool, loaded only when used, and Delete works while something is selected', () => {
   const tools = readFileSync(new URL('../src/components/DrawingTools.tsx', import.meta.url), 'utf8');
   assert.match(tools, /id: 'pick' as const, label: 'Select drawings, notes and pictures'/);
-  assert.match(tools, /lazy\(\(\) => import\('\.\/PickLayer'\)\)/, 'the Pick code is not in the first load');
+  assert.match(tools, /lazy\(\(\) => import\('\.\/PickLayer'\)/, 'the Pick code is not in the first load');
   assert.match(tools, /tool === 'pick' && <Suspense/);
   const pick = readFileSync(new URL('../src/components/PickLayer.tsx', import.meta.url), 'utf8');
   assert.match(pick, /event\.key === 'Delete' \|\| event\.key === 'Backspace'/);
   assert.match(pick, /target\.tagName === 'INPUT'/, 'never while typing in a box');
   assert.match(pick, /\.pick-frame\{/, 'its look comes with it');
+});
+
+// Review fix: while Pick's code is still loading (a slow phone network), the page's own drawing layer is the one under
+// the finger. With Pick on, it must never draw: a stroke there left a line nobody asked for.
+test('with Pick on, the drawing layer itself never draws a line', async () => {
+  const { createDrawingEngineState, handleDrawingPointerDown, handleDrawingPointerMove, handleDrawingPointerUp } = await import('../src/lib/storage.ts');
+  const box = { left: 0, top: 0, width: 390, height: 600 };
+  let strokes = [];
+  const cfg = { width: 390, height: 600, tool: 'pick', color: '#000', size: 4, opacity: 1, strokes, onChange(next) { strokes = next; } };
+  for (const pointerType of ['touch', 'pen', 'mouse']) {
+    const engine = createDrawingEngineState();
+    const down = handleDrawingPointerDown(engine, { pointerId: 1, pointerType, pressure: 0.5, clientX: 40, clientY: 80, box, now: 1000 }, cfg);
+    handleDrawingPointerMove(engine, { pointerId: 1, pointerType, pressure: 0.5, clientX: 160, clientY: 140, box, now: 1016 }, cfg);
+    handleDrawingPointerUp(engine, { pointerId: 1, pointerType, pressure: 0.5, clientX: 160, clientY: 140, box, now: 1032 }, cfg);
+    assert.equal(down.captured, false, `${pointerType}: the touch is left alone`);
+    assert.equal(strokes.length, 0, `${pointerType}: nothing drawn`);
+  }
+});
+
+// Review fix: Pick's code loads the first time it is used. Offline (a plane) or after a new version went live (the old
+// file is gone), that load fails; it must not take the whole reader down to "Something went wrong".
+test('if Pick cannot load, the reader stays up and says so', () => {
+  const tools = readFileSync(new URL('../src/components/DrawingTools.tsx', import.meta.url), 'utf8');
+  assert.ok(/import\('\.\/PickLayer'\)\.catch\(/.test(tools), 'a failed load is caught');
+  assert.ok(/Pick could not load\. Check your internet connection, then reload PipReader\./.test(tools), 'in plain words');
 });
