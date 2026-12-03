@@ -33,6 +33,9 @@ export function deviceOf(ua: string, touchPoints = 0): Device {
   return 'windows';
 }
 
+// "a Japanese voice", "an English voice" (the language as the browser names it; none: "a voice").
+export const voiceToAdd = (language: string) => !language ? 'a voice' : `${/^(?:[aeio]|u(?!kr|y))/i.test(language) ? 'an' : 'a'} ${language} voice`;
+
 // The voices that can read a language, any region ('ja-JP' also matches Android's 'ja_JP').
 export const voicesFor = (voices: SpeechSynthesisVoice[], lang: string) => voices.filter((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === lang.toLowerCase().split('-')[0]);
 

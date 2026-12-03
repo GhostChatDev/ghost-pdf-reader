@@ -1,6 +1,7 @@
 // Real-browser check (Chromium via Playwright): when the device has no reading voice, read aloud offers "No sound?
 // Turn on a voice", which opens steps for iPhone/iPad, Android, Mac and Windows; when speaking fails the steps open
-// at once; with a working voice nothing extra shows and the steps are never downloaded. iPad and phone, light and dark.
+// at once; with a working voice nothing extra shows and the steps are never downloaded. iPad and phone, light and dark,
+// and a phone held sideways (667x320: the steps must not run off the top of the screen, review 3 Dec 2026).
 // The browser's voice is replaced by a stand-in, so it runs the same on any machine.
 // Run: npm run build && npx vite preview --port 4173 & node tests/browser/voice-help.mjs (SHOT=prefix saves pictures)
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ function onePagePdf() {
 const browser = await chromium.launch();
 const failures = [];
 try {
-  for (const [device, viewport] of Object.entries({ ipad: { width: 1024, height: 1366 }, phone: { width: 390, height: 844 } })) for (const theme of ['light', 'dark']) for (const voice of ['none', 'fails', 'works']) {
+  for (const [device, viewport] of Object.entries({ ipad: { width: 1024, height: 1366 }, phone: { width: 390, height: 844 }, sideways: { width: 667, height: 320 } })) for (const theme of ['light', 'dark']) for (const voice of ['none', 'fails', 'works']) {
     const name = `${device}-${theme}-${voice}`;
     const context = await browser.newContext({ viewport, hasTouch: true, colorScheme: theme });
     await context.addInitScript((voice) => {
@@ -60,7 +61,10 @@ try {
       if (!(await panel.count())) { failures.push(`${name}: no steps shown`); await context.close(); continue; }
       const text = await panel.textContent();
       for (const p of PLATFORMS) if (!text.includes(p)) failures.push(`${name}: steps miss ${p}`);
+      if (/\ba English\b/.test(text)) failures.push(`${name}: the steps say "a English voice"`);
       const fit = await panel.evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, w: innerWidth, sw: document.documentElement.scrollWidth }; });
+      const close = await page.getByRole('button', { name: 'Close voice help' }).evaluate((el) => el.getBoundingClientRect().top);
+      if (close < 0) failures.push(`${name}: the close button is off the top of the screen (${Math.round(close)} px)`);
       if (fit.top < 0 || fit.left < 0 || fit.right > fit.w || fit.sw > fit.w) failures.push(`${name}: the steps don't fit (${JSON.stringify(fit)})`);
       if (voice === 'fails' && !(await page.locator('.read-aloud-now').textContent()).includes('Reading stopped')) failures.push(`${name}: no "Reading stopped"`);
     }

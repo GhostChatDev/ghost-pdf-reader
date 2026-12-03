@@ -100,3 +100,16 @@ test("the bar checks for a voice in the document's language and tells the help w
   assert.match(bar, /<VoiceHelp [^>]*lang=/);
   assert.match(read('src/components/VoiceHelp.tsx'), /DisplayNames/, 'the steps name the language');
 });
+
+// Review fix (3 Dec 2026): the steps said "add a English voice". The language name takes "an" before a vowel sound.
+test('the steps name the voice to add with the right "a" or "an"', async () => {
+  const { voiceToAdd } = await help();
+  assert.equal(voiceToAdd('English'), 'an English voice');
+  assert.equal(voiceToAdd('Italian'), 'an Italian voice');
+  assert.equal(voiceToAdd('Arabic'), 'an Arabic voice');
+  assert.equal(voiceToAdd('Urdu'), 'an Urdu voice');
+  assert.equal(voiceToAdd('Japanese'), 'a Japanese voice');
+  assert.equal(voiceToAdd('Ukrainian'), 'a Ukrainian voice');
+  assert.equal(voiceToAdd(''), 'a voice');
+  assert.match(read('src/components/VoiceHelp.tsx'), /voiceToAdd\(language\)/, 'the panel uses it');
+});
