@@ -182,7 +182,7 @@ export default function AskDocumentPanel({ document, page, selected, onClose, on
       </div>
 
       <footer className="pip-chat-composer">
-        <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
+        <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts and the file name for AI processing.</label>
         {!chunks.length && <p role="status">No readable text. A scanned PDF needs OCR before AI can use it.</p>}
         {selected && <button type="button" className="chat-suggest" disabled={!ready} onClick={() => void ask('explain')}>Explain the selected text</button>}
         {actionsOpen && <div className="pip-chat-actions" role="menu" aria-label="Pip’s actions">

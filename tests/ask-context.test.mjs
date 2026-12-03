@@ -59,3 +59,14 @@ test('a word inside a longer word still counts: Chinese without spaces, German c
   const de = pages(20, (n) => n === 15 ? 'Der Mietvertrag endet nach zwei Jahren.' : `Seite ${n} Text.`);
   assert.ok(pickExcerpts(de, 'Vertrag kündigen', 1).slice(0, 4).some((c) => c.page === 15), 'Vertrag is found inside Mietvertrag');
 });
+
+// Review fix (3 Dec 2026): each question now also sends the file name, its page count and the open page (`doc`). What
+// the reader agrees to, and the privacy notice, must say so: they said only excerpts were sent.
+test('the consent box and the privacy notice say the file name is sent too', () => {
+  const panelSrc = readFileSync('src/components/AskDocumentPanel.tsx', 'utf8');
+  const app = readFileSync('src/App.tsx', 'utf8');
+  assert.match(panelSrc, /const doc: DocFacts = \{ name: document\.name/, 'the question carries the file name');
+  assert.match(panelSrc, /I agree to send document excerpts and the file name for AI processing\./);
+  assert.match(app, /<h3>Document AI<\/h3><p>[^<]*excerpts, with the file name, its page count and the page you are on,/);
+  assert.match(app, /<h3>Ask AI<\/h3><p>[^<]*only the parts of a document Pip needs, its file name and page count are sent/);
+});
