@@ -27,17 +27,18 @@ export function selectionIn(box: HTMLElement): string {
   return joinTextParts(parts);
 }
 
+// The selected words of every page shown, top to bottom: a selection across two pages copies both pages' parts.
+export function selectedPageText(): string {
+  return (Array.from(document.querySelectorAll('.pdf-text')) as HTMLElement[]).map(selectionIn).filter(Boolean).join('\n');
+}
+
 // Cmd/Ctrl+C on page text puts these words on the clipboard as plain text (one listener for every page shown).
-const boxes = new Set<HTMLElement>();
 let watching = false;
-export function watchCopy(box: HTMLElement) {
-  if (!watching) document.addEventListener('copy', (event) => {
-    for (const b of boxes) {
-      if (!b.isConnected) { boxes.delete(b); continue; }
-      const text = selectionIn(b);
-      if (text && event.clipboardData) { event.preventDefault(); event.clipboardData.setData('text/plain', text); return; }
-    }
-  });
+export function watchCopy() {
+  if (watching) return;
   watching = true;
-  boxes.add(box);
+  document.addEventListener('copy', (event) => {
+    const text = selectedPageText();
+    if (text && event.clipboardData) { event.preventDefault(); event.clipboardData.setData('text/plain', text); }
+  });
 }

@@ -82,7 +82,8 @@ test('the keys: Cmd/Ctrl+C and V with Pick, never while typing in a box; page te
   assert.match(pick, /\(event\.metaKey \|\| event\.ctrlKey\) && key === 'v'/);
   assert.match(pick, /target\.tagName === 'INPUT'/, 'never while typing in a box');
   const viewer = readFileSync(new URL('../src/components/PdfViewer.tsx', import.meta.url), 'utf8');
-  assert.match(viewer, /import\('\.\.\/lib\/copy-text'\)\.then\(\(m\) => \{ m\.watchCopy\(box\); onSelect\(m\.selectionIn\(box\)/, 'loaded when text is selected; the Copy selection button and Ask Pip get the same clean text');
+  assert.match(viewer, /import\('\.\.\/lib\/copy-text'\)\.then\(\(m\) => \{ m\.watchCopy\(\); onSelect\(m\.selectedPageText\(\)/, 'loaded when text is selected; the Copy selection button and Ask Pip get the same clean text');
+  assert.match(readFileSync(new URL('../src/lib/copy-text.ts', import.meta.url), 'utf8'), /querySelectorAll\('\.pdf-text'\)\)/, 'every page shown: a selection across two pages copies both (tests/browser/copy-across-pages.mjs)');
   const copyText = readFileSync(new URL('../src/lib/copy-text.ts', import.meta.url), 'utf8');
   assert.match(copyText, /addEventListener\('copy'/);
 });
