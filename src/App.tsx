@@ -27,7 +27,7 @@ import { accept, documentIdOf, EngineLoadError, fetchDocumentFromUrl, matchingPa
 import { fileFromGhostChat, ghostChatHost, sayReady } from './lib/ghostchat';
 import type { ReaderDocument } from './lib/documents';
 import { importEach } from './lib/pdf-layout';
-import { DRAWINGS_STORAGE_KEY, loadDrawings, localSet, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
+import { DRAWINGS_STORAGE_KEY, loadDrawings, lastRun, localSet, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
 import { textOfPage } from './lib/search';
 import { canShareFile, forgetDocument, saveCopy, shareFile } from './lib/file-actions';
 import { deleteDocument, loadLibrary, saveDocument, saveMeta, STORAGE_PROBLEM } from './lib/libraryStore';
@@ -288,17 +288,17 @@ export default function App() {
     setDrawings(savePageDrawings(drawingKey, next));
     setRedoStack([]);
   }
-  function undoDrawing() {
+  function undoDrawing() { // a whole paste goes back in one step (storage.ts)
     if (!strokes.length || !drawingKey) return;
-    const last = strokes[strokes.length - 1];
-    setRedoStack((current) => [...current, last]);
-    setDrawings(savePageDrawings(drawingKey, strokes.slice(0, -1)));
+    const n = lastRun(strokes);
+    setRedoStack((current) => [...current, ...strokes.slice(-n).reverse()]);
+    setDrawings(savePageDrawings(drawingKey, strokes.slice(0, -n)));
   }
   function redoDrawing() {
     if (!redoStack.length || !drawingKey) return;
-    const last = redoStack[redoStack.length - 1];
-    setDrawings(savePageDrawings(drawingKey, [...strokes, last]));
-    setRedoStack((current) => current.slice(0, -1));
+    const n = lastRun(redoStack);
+    setDrawings(savePageDrawings(drawingKey, [...strokes, ...redoStack.slice(-n).reverse()]));
+    setRedoStack((current) => current.slice(0, -n));
   }
 
   const pageCount = active?.kind === 'pdf' ? active.pageCount : 1;

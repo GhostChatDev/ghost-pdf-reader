@@ -94,9 +94,13 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   // Pinch, trackpad pinch: Procreate-style zoom of the page and its drawing (usePinchZoom); a quick pinch in fits.
   usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow, whole, pinchZoom: settings?.pinchZoom, twoFingerMove: settings?.twoFingerMove, drawing: tool !== 'select' });
 
+  // Selected page text: the words line by line, and Cmd/Ctrl+C copies the same (copy-text.ts, loaded the first time
+  // text is selected, so the first load does not grow).
+  const textRef = useRef<HTMLDivElement>(null);
   function selectedText() {
-    const value = window.getSelection()?.toString().trim() || '';
-    if (value) onSelect(value);
+    const box = textRef.current, plain = window.getSelection()?.toString().trim() || '';
+    if (plain && box) void import('../lib/copy-text').then((m) => { m.watchCopy(box); onSelect(m.selectionIn(box) || plain); }, () => onSelect(plain));
+    else if (plain) onSelect(plain);
   }
   function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
   async function share() {
@@ -122,7 +126,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
       </div>}
       <div ref={stageRef} className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
         <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />
-        <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
+        <div ref={textRef} className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
         <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} onLayers={onLayers} settings={settings} onUndo={onUndo} />
