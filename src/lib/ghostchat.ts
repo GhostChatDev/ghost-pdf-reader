@@ -36,6 +36,8 @@ export function askThroughGhostChat(host: string, question: string, chunks: Chun
       if (data?.type !== 'pipreader:answer' || data.id !== id) return;
       done(() => {
         if (!(data.ok && typeof data.answer === 'string')) return reject(new GhostChatError(data.error || 'failed'));
+        // Free only: an answer Ghost Chat billed as paid is never shown from PipReader.
+        if (data.billing === 'paid') return reject(new GhostChatError('free_limit'));
         onMeta?.({ ...(typeof data.billing === 'string' ? { billing: data.billing } : {}), ...(typeof data.freeLeft === 'number' ? { freeLeft: data.freeLeft } : {}), ...(data.preview === true ? { preview: true } : {}) });
         resolve(data.answer);
       });
