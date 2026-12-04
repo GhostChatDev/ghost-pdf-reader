@@ -70,6 +70,16 @@ export function shouldOfferGhostChat(meta: AnswerMeta | null): boolean {
   return Boolean(meta && meta.billing === 'free' && meta.freeLeft === 0);
 }
 
+// A day marker, not a counter: once Ghost Chat says the free messages are used up, PipReader sends no more questions
+// that day, so it never pushes a question into paid credit. Ghost Chat stays the only one that knows the real number.
+export function dayKey(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+export function freeUsedUpToday(marker: unknown, now: Date = new Date()): boolean {
+  return typeof marker === 'string' && marker === dayKey(now);
+}
+
 // Which Ghost Chat button (sign in / wallet) to show. None when the plain link is offered instead: used-up free messages
 // never push people toward paid credit.
 export function walletAction(told: { action?: 'sign-in' | 'add-funds'; link?: unknown }): 'sign-in' | 'add-funds' | null {

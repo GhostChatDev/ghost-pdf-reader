@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, SendHorizontal, X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
-import { askGhostChat, askThroughGhostChat, GET_GHOST_CHAT, GhostChatError, ghostChatHost, ghostChatMessage, shouldOfferGhostChat, walletAction, type AnswerMeta } from '../lib/ghostchat';
+import { askGhostChat, askThroughGhostChat, dayKey, freeUsedUpToday, GET_GHOST_CHAT, GhostChatError, ghostChatHost, ghostChatMessage, shouldOfferGhostChat, walletAction, type AnswerMeta } from '../lib/ghostchat';
 import { ACTIONS, citedPages, taskFor, type TaskId } from '../lib/ai-tasks';
 import Mascot from './Mascot';
 import './pip-chat.css';
@@ -49,6 +49,9 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   const [actionsOpen, setActionsOpen] = useState(false);
   // Free (and how many free messages are left today, shared with Ghost Chat), a short free preview of a heavy task, or paid (lib/ghostchat.ts).
   const [meta, setMeta] = useState<AnswerMeta | null>(null);
+  // Set when Ghost Chat reports no free messages left; no question is sent again that day (never paid credit from here).
+  const usedUpKey = 'pipreader.free-used-up';
+  useEffect(() => { if (shouldOfferGhostChat(meta)) sessionSet(usedUpKey, dayKey()); }, [meta]);
   const [language, setLanguage] = useState('Spanish');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -57,6 +60,11 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   useEffect(() => { list.current?.scrollTo?.({ top: list.current.scrollHeight }); }, [history.length, progress, error]);
 
   async function ask(mode: 'question' | 'summary' | 'explain' | 'action', pick: TaskId = action) {
+    if (host && freeUsedUpToday(sessionGet<string | null>(usedUpKey, null))) {
+      const told = ghostChatMessage('free_limit');
+      setError(told.text); setHelp(null); setLink(told.link ?? null);
+      return;
+    }
     const abort = new AbortController();
     controller.current = abort;
     setError(''); setHelp(null); setLink(null); setMeta(null); setProgress('Pip is reading the pages…');
@@ -103,6 +111,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     } catch (reason) {
       if (!abort.signal.aborted && reason instanceof GhostChatError) {
         const told = ghostChatMessage(reason.code);
+        if (reason.code === 'free_limit') sessionSet(usedUpKey, dayKey());
         setError(told.text); setHelp(walletAction(told)); setLink(told.link ?? null);
       } else setError(abort.signal.aborted ? 'Request cancelled. No answer was saved. A provider request already sent may still be billed.' : reason instanceof Error ? reason.message : 'The request failed.');
     } finally { if (controller.current === abort) { controller.current = null; setProgress(''); } }
