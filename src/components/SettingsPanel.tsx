@@ -1,6 +1,8 @@
 import { BookOpen, Headphones, Layers3, Moon, PenLine, RotateCcw, X } from 'lucide-react';
 import { DEFAULT_SETTINGS, PAGE_TONES, SETTING_GROUPS, type PageTone, type Settings } from '../lib/settings';
 import type { ThemeChoice } from '../lib/theme-choice';
+import { GHOST_CHAT_URL } from '../lib/ghost-apps';
+import './ghost-apps.css';
 import '../settings.css';
 
 const ICONS = { Drawing: PenLine, 'Canvas and files': Layers3, Reading: BookOpen, Listening: Headphones } as const;
@@ -46,6 +48,11 @@ export default function SettingsPanel({ settings, onChange, themeChoice, onTheme
               : <Toggle key={row.key} id={`set-${row.key}`} label={row.label} hint={row.hint} on={Boolean(settings[row.key])} onFlip={() => set(row.key, !settings[row.key] as never)} />)}
           </section>;
         })}
+        <section className="get-ghost-chat" aria-labelledby="get-ghost-chat-title">
+          <h3 id="get-ghost-chat-title">Get Ghost Chat</h3>
+          <p>Ghost Chat adds bigger questions across many files, pictures you can make and edit, and help with coding.</p>
+          <a href={GHOST_CHAT_URL} target="_blank" rel="noopener noreferrer">Open Ghost Chat</a>
+        </section>
       </div>
       <footer className="settings-foot">
         <button type="button" className="button quiet" onClick={() => onChange({ ...DEFAULT_SETTINGS })}><RotateCcw size={16} />Reset to defaults</button>

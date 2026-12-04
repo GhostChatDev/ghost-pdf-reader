@@ -35,6 +35,7 @@ import { importEach } from './lib/pdf-layout';
 import { DRAWINGS_STORAGE_KEY, loadDrawings, localSet, savePageDrawings, sessionGet, sessionSet } from './lib/storage';
 import { textOfPage } from './lib/search';
 import { forgetDocument, saveCopy } from './lib/file-actions';
+import GhostAppsMenu from './components/GhostAppsMenu';
 import { deleteDocument, loadLibrary, saveDocument, saveMeta, STORAGE_PROBLEM } from './lib/libraryStore';
 import type { StoredMeta } from './lib/libraryStore';
 import { createWriteQueue, matchHeld } from './lib/librarySync';
@@ -489,6 +490,7 @@ export default function App() {
       <button className="brand" onClick={() => { if (activeId) { setActiveId(''); resetReader(); } else setPanel('import'); }} aria-label="Pip Reader home"><Mascot compact /><span>PIP<span>READER</span></span></button>
       <span className="private-label"><ShieldCheck size={16} />YOUR FILES STAY LOCAL</span>
       <button className="icon-button library-toggle" aria-label="Library" aria-expanded={libraryShown} onClick={toggleLibrary}><Menu size={22} /></button>
+      <GhostAppsMenu />
       <button className={`icon-button search-toggle ${searchOpen ? 'active' : ''}`} aria-label="Search document" disabled={!active} onClick={() => setSearchOpen(!searchOpen)}><Search size={22} /></button>
       <button className="button aqua top-open" onClick={() => setPanel('import')} disabled={loading}>{loading ? 'Opening…' : 'Open PDF'}<ArrowRight size={18} /></button>
     </header>
