@@ -126,6 +126,11 @@
   box-shadow: 3px 3px 0 #E65C4F;
 }
 
+.chat-bubble.is-notice {
+  border-color: #0E8A7D;
+  box-shadow: 3px 3px 0 #A3C9C4;
+}
+
 .chat-bubble.is-typing p {
   color: #6B6862;
 }

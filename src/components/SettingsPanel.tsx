@@ -1,5 +1,8 @@
 import { BookOpen, Headphones, Layers3, Moon, PenLine, RotateCcw, X } from 'lucide-react';
 import { DEFAULT_SETTINGS, PAGE_TONES, SETTING_GROUPS, type PageTone, type Settings } from '../lib/settings';
+import type { ThemeChoice } from '../lib/theme-choice';
+import { GHOST_CHAT_URL } from '../lib/ghost-apps';
+import './ghost-apps.css';
 import '../settings.css';
 
 const ICONS = { Drawing: PenLine, 'Canvas and files': Layers3, Reading: BookOpen, Listening: Headphones } as const;
@@ -14,8 +17,8 @@ function Toggle({ id, label, hint, on, onFlip }: { id: string; label: string; hi
 }
 
 // PipReader's Settings (lib/settings.ts has the list and the words). Every change is kept on this device at once.
-export default function SettingsPanel({ settings, onChange, theme, onTheme, onClose }: {
-  settings: Settings; onChange: (next: Settings) => void; theme: 'light' | 'dark'; onTheme: (theme: 'light' | 'dark') => void; onClose: () => void;
+export default function SettingsPanel({ settings, onChange, themeChoice, onThemeChoice, onClose }: {
+  settings: Settings; onChange: (next: Settings) => void; themeChoice: ThemeChoice; onThemeChoice: (choice: ThemeChoice) => void; onClose: () => void;
 }) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value });
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -27,7 +30,10 @@ export default function SettingsPanel({ settings, onChange, theme, onTheme, onCl
       <div className="settings-body">
         <section className="settings-group" aria-labelledby="settings-look">
           <h3 id="settings-look"><Moon size={17} />Appearance</h3>
-          <Toggle id="set-dark" label="Dark mode" hint="Dark bars and library, easier on the eyes at night." on={theme === 'dark'} onFlip={() => onTheme(theme === 'dark' ? 'light' : 'dark')} />
+          <div className="settings-row settings-choice">
+            <span className="settings-text"><strong id="set-themeChoice-label">Colour mode</strong><small>System follows your phone's light or dark setting.</small></span>
+            <span className="settings-tones" role="radiogroup" aria-labelledby="set-themeChoice-label">{(["light", "dark", "system"] as const).map((choice) => <button key={choice} type="button" role="radio" aria-checked={themeChoice === choice} className="settings-tone" onClick={() => onThemeChoice(choice)}><i aria-hidden="true" />{choice === "light" ? "Light" : choice === "dark" ? "Dark" : "System"}</button>)}</span>
+          </div>
         </section>
         {SETTING_GROUPS.map((group) => {
           const Icon = ICONS[group.title as keyof typeof ICONS] ?? PenLine;
@@ -42,6 +48,11 @@ export default function SettingsPanel({ settings, onChange, theme, onTheme, onCl
               : <Toggle key={row.key} id={`set-${row.key}`} label={row.label} hint={row.hint} on={Boolean(settings[row.key])} onFlip={() => set(row.key, !settings[row.key] as never)} />)}
           </section>;
         })}
+        <section className="get-ghost-chat" aria-labelledby="get-ghost-chat-title">
+          <h3 id="get-ghost-chat-title">Get Ghost Chat</h3>
+          <p>Ghost Chat adds bigger questions across many files, pictures you can make and edit, and help with coding.</p>
+          <a href={GHOST_CHAT_URL} target="_blank" rel="noopener noreferrer">Open Ghost Chat</a>
+        </section>
       </div>
       <footer className="settings-foot">
         <button type="button" className="button quiet" onClick={() => onChange({ ...DEFAULT_SETTINGS })}><RotateCcw size={16} />Reset to defaults</button>

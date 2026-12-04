@@ -36,6 +36,8 @@ export function askThroughGhostChat(host: string, question: string, chunks: Chun
       if (data?.type !== 'pipreader:answer' || data.id !== id) return;
       done(() => {
         if (!(data.ok && typeof data.answer === 'string')) return reject(new GhostChatError(data.error || 'failed'));
+        // Free only: an answer Ghost Chat billed as paid is never shown from PipReader.
+        if (data.billing === 'paid') return reject(new GhostChatError('free_limit'));
         onMeta?.({ ...(typeof data.billing === 'string' ? { billing: data.billing } : {}), ...(typeof data.freeLeft === 'number' ? { freeLeft: data.freeLeft } : {}), ...(data.preview === true ? { preview: true } : {}) });
         resolve(data.answer);
       });
@@ -62,10 +64,34 @@ export function askGhostChat(host: string, kind: 'sign-in' | 'add-funds'): void 
   window.parent.postMessage({ type: `pipreader:${kind}` }, host);
 }
 
+// When the free messages run out: a plain link to Ghost Chat, not an error. Only a link: PipReader never spends credit.
+export const GET_GHOST_CHAT = { label: 'Get Ghost Chat for more', href: 'https://ghostchat.tech' } as const;
+
+// True only when Ghost Chat itself says 0 free messages are left after a free answer. No number: no guess.
+export function shouldOfferGhostChat(meta: AnswerMeta | null): boolean {
+  return Boolean(meta && meta.billing === 'free' && meta.freeLeft === 0);
+}
+
+// A day marker, not a counter: once Ghost Chat says the free messages are used up, PipReader sends no more questions
+// that day, so it never pushes a question into paid credit. Ghost Chat stays the only one that knows the real number.
+export function dayKey(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+export function freeUsedUpToday(marker: unknown, now: Date = new Date()): boolean {
+  return typeof marker === 'string' && marker === dayKey(now);
+}
+
+// Which Ghost Chat button (sign in / wallet) to show. None when the plain link is offered instead: used-up free messages
+// never push people toward paid credit.
+export function walletAction(told: { action?: 'sign-in' | 'add-funds'; link?: unknown }): 'sign-in' | 'add-funds' | null {
+  return told.link ? null : told.action ?? null;
+}
+
 // What to tell the person for each of Ghost Chat's error codes, and which button helps.
-export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds' } {
+export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds'; link?: typeof GET_GHOST_CHAT } {
   if (code === 'sign_in') return { text: 'Sign in to Ghost Chat to use AI. Reading stays free.', action: 'sign-in' };
-  if (code === 'free_limit') return { text: 'Today’s 20 free messages are used (they’re shared with Ghost Chat). Add credit to your Ghost Chat balance to keep asking, or come back tomorrow.', action: 'add-funds' };
+  if (code === 'free_limit') return { text: 'Today’s 20 free messages are used (they’re shared with Ghost Chat). Come back tomorrow, or get Ghost Chat for more.', action: 'add-funds', link: GET_GHOST_CHAT };
   if (code === 'deposit_required' || code === 'insufficient_balance' || code === 'balance_low') return { text: 'Add funds to your Ghost Chat balance to ask. An answer usually costs a few cents.', action: 'add-funds' };
   if (code.startsWith('spend_limit')) return { text: 'Your Ghost Chat spend limit was reached. You can change it in Ghost Chat’s Wallet.', action: 'add-funds' };
   if (code === 'rate_limited') return { text: 'Too many questions at once. Try again in a minute.' };

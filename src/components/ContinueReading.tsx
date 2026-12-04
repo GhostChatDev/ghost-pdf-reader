@@ -42,7 +42,7 @@ export default function ContinueReading({ documents, onOpen }: { documents: Read
         <div className="journey-bar" role="progressbar" aria-label={`${first.name}: ${progress.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div>
         <p className="journey-pages">{progress.pages}</p>
       </> : <p className="journey-pages">Text document</p>}
-      <button className="button aqua journey-continue" onClick={() => onOpen(first.id)}>Continue Reading</button>
+      <button className="button quiet journey-continue" onClick={() => onOpen(first.id)}>Continue Reading</button>
     </article>
     {rest.length > 0 && <ul className="journey-list">
       {rest.slice(0, 5).map((doc) => <li key={doc.id}><button onClick={() => onOpen(doc.id)}><span className="journey-name">{doc.name}</span><span className="journey-done">({progressFor(doc)?.label ?? 'Text'})</span><ArrowRight size={16} /></button></li>)}

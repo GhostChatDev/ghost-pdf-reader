@@ -183,3 +183,17 @@ html[data-theme="dark"] .journey-when,
 html[data-theme="dark"] .journey-list svg {
   color: #B5B0A6;
 }
+
+/* Recent files (home screen): a plain list under the Continue card; dark mode follows the theme variables. */
+.recent-files{width:100%;box-sizing:border-box;padding:16px 18px;border:1px solid var(--border,#DDD5C6);border-radius:16px;background:var(--surface,#FAF6EE);color:var(--ink,#2D3130);text-align:left}
+.recent-files header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.recent-files h2{margin:0;font:800 18px/1.3 Manrope,'DM Sans',sans-serif}
+.recent-files p{margin:8px 0 0;font-size:14px;color:var(--muted,#6B6862)}
+.recent-files ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.recent-open{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;width:100%;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.recent-open:hover:not(:disabled){background:var(--surface-raised,#EFE9DC)}
+.recent-open:focus-visible{outline:2px solid #0E8A7D;outline-offset:2px}
+.recent-open:disabled{cursor:default;opacity:.75}
+.recent-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.recent-open small{grid-column:2;color:var(--muted,#6B6862)}
+.settings-tones[aria-labelledby="set-themeChoice-label"] .settings-tone i{background:linear-gradient(90deg,#fff 50%,#1B1F1E 50%)}
