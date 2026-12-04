@@ -11,6 +11,7 @@ import LofiButton from './components/LofiButton';
 import AskDocumentPanel from './components/AskDocumentPanel';
 import ReadAloudBar from './components/ReadAloudBar';
 import ContinueReading from './components/ContinueReading';
+import OfflineNotice from './components/OfflineNotice';
 import RecentFiles from './components/RecentFiles';
 import { addRecent, clearRecents, loadRecents, saveRecents, type RecentFile } from './lib/recents';
 import { loadThemeChoice, resolveTheme, saveThemeChoice, type ThemeChoice } from './lib/theme-choice';
@@ -528,11 +529,12 @@ export default function App() {
       </aside>
 
       <main className="reader-area">
+        <OfflineNotice />
         {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="Dismiss error"><X size={18} /></button></div>}
         {!active ? <section className="welcome">
           <div className="mascot-hero home-cat"><Mascot /></div>
           <div className="welcome-copy"><p className="welcome-eyebrow visually-hidden">Meet Pip, your reading buddy</p><h1>Ask your PDF anything.</h1><button type="button" className="pen-badge" onClick={() => setPanel('privacy')}><PenLine size={15} />Tuned for S Pen and Apple Pencil</button></div>
-          <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => inputRef.current?.click()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
+          <button className={`upload-card ${dragging ? 'is-dragging' : ''}`} onClick={() => inputRef.current?.click()} onDragEnter={() => setDragging(true)} onDragLeave={() => setDragging(false)} onDrop={() => setDragging(false)} disabled={loading} aria-busy={loading} aria-label="Upload a PDF or document"><i className="corner corner-tl" aria-hidden="true" /><i className="corner corner-br" aria-hidden="true" /><ArrowUpFromLine size={40} aria-hidden="true" /><strong>{loading ? 'Opening…' : 'Upload'}</strong><span>{loading ? 'Reading your file in this tab' : 'Tap or Drag to Upload PDF.'}</span></button>
           <p className="citation-note">Every answer points to its source page so you can check it. (Contracts, papers, manuals...)</p>
           <div className="welcome-actions"><button className="other-formats" onClick={() => setPanel('import')}>More formats: MD, TXT, DOCX, CSV, XLSX, links</button><button className="other-formats" onClick={() => { setAskAfterImport(true); inputRef.current?.click(); }} disabled={loading}><MessageSquareText size={16} />Open & ask Pip</button></div>
           <RecentFiles recents={recents} openable={new Set(restored ? documents.map((doc) => doc.id) : recents.map((r) => r.id))} onOpen={openDocument} onClear={clearRecentList} />

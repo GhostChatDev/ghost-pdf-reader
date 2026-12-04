@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import './base.css';
 import './styles.css';
 import './pip-design.css';
+import './polish.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>,
