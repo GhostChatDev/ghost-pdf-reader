@@ -1,6 +1,6 @@
 // PipReader's 7-day trial. The start time is kept on this device only.
 // No payment: after the trial, Pro features show the Unlock Pro sheet.
-import { isProFeature } from './pro-config';
+import { isProFeature } from './pro-config.ts';
 
 export const TRIAL_DAYS = 7;
 export const TRIAL_KEY = 'pipreader.trialStart';
