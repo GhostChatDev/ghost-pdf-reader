@@ -39,7 +39,7 @@ test('empty, loading, error, offline and long-name states are styled in light an
     assert.ok(css.includes(sel), `missing ${sel}`);
     assert.ok(css.includes(`html[data-theme="dark"] ${sel}`), `missing dark ${sel}`);
   }
-  const ruleOf = (sel) => css.match(new RegExp(`(?:^|\\})${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
+  const ruleOf = (sel) => css.match(new RegExp(`(?:^|[}\\n])${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
   assert.match(ruleOf('.reader-name'), /text-overflow:ellipsis/, 'a long open-file name ends in an ellipsis');
   assert.match(ruleOf('.file-open>span'), /-webkit-line-clamp:2/, 'a long library name stops at two lines');
 });
