@@ -62,10 +62,18 @@ export function askGhostChat(host: string, kind: 'sign-in' | 'add-funds'): void 
   window.parent.postMessage({ type: `pipreader:${kind}` }, host);
 }
 
+// When the free messages run out: a plain link to Ghost Chat, not an error. Only a link: PipReader never spends credit.
+export const GET_GHOST_CHAT = { label: 'Get Ghost Chat for more', href: 'https://ghostchat.tech' } as const;
+
+// True only when Ghost Chat itself says 0 free messages are left after a free answer. No number: no guess.
+export function shouldOfferGhostChat(meta: AnswerMeta | null): boolean {
+  return Boolean(meta && meta.billing === 'free' && meta.freeLeft === 0);
+}
+
 // What to tell the person for each of Ghost Chat's error codes, and which button helps.
-export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds' } {
+export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds'; link?: typeof GET_GHOST_CHAT } {
   if (code === 'sign_in') return { text: 'Sign in to Ghost Chat to use AI. Reading stays free.', action: 'sign-in' };
-  if (code === 'free_limit') return { text: 'Today’s 20 free messages are used (they’re shared with Ghost Chat). Add credit to your Ghost Chat balance to keep asking, or come back tomorrow.', action: 'add-funds' };
+  if (code === 'free_limit') return { text: 'Today’s 20 free messages are used (they’re shared with Ghost Chat). Come back tomorrow, or get Ghost Chat for more.', action: 'add-funds', link: GET_GHOST_CHAT };
   if (code === 'deposit_required' || code === 'insufficient_balance' || code === 'balance_low') return { text: 'Add funds to your Ghost Chat balance to ask. An answer usually costs a few cents.', action: 'add-funds' };
   if (code.startsWith('spend_limit')) return { text: 'Your Ghost Chat spend limit was reached. You can change it in Ghost Chat’s Wallet.', action: 'add-funds' };
   if (code === 'rate_limited') return { text: 'Too many questions at once. Try again in a minute.' };

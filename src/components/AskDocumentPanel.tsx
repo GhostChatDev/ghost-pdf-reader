@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, SendHorizontal, X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
-import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage, type AnswerMeta } from '../lib/ghostchat';
+import { askGhostChat, askThroughGhostChat, GET_GHOST_CHAT, GhostChatError, ghostChatHost, ghostChatMessage, shouldOfferGhostChat, type AnswerMeta } from '../lib/ghostchat';
 import { ACTIONS, citedPages, taskFor, type TaskId } from '../lib/ai-tasks';
 import Mascot from './Mascot';
 import './pip-chat.css';
@@ -37,6 +37,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   // Inside Ghost Chat (ghostchat.tech/reader): AI goes through the Ghost Chat account and balance (lib/ghostchat.ts).
   const [host] = useState(() => ghostChatHost());
   const [help, setHelp] = useState<'sign-in' | 'add-funds' | null>(null);
+  const [link, setLink] = useState<typeof GET_GHOST_CHAT | null>(null);
   const historyKey = `pipreader.history.${document.instanceId || document.id}`;
   // The OK to send excerpts holds for this document in this tab, like its chat (unticking takes it back).
   const consentKey = `pipreader.consent.${document.instanceId || document.id}`;
@@ -58,7 +59,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
   async function ask(mode: 'question' | 'summary' | 'explain' | 'action', pick: TaskId = action) {
     const abort = new AbortController();
     controller.current = abort;
-    setError(''); setHelp(null); setMeta(null); setProgress('Pip is reading the pages…');
+    setError(''); setHelp(null); setLink(null); setMeta(null); setProgress('Pip is reading the pages…');
     const chosen = taskFor(pick);
     async function request(prompt: string, excerpts: Chunk[], task: TaskId) {
       if (host) return askThroughGhostChat(host, prompt, excerpts, abort.signal, task, setMeta);
@@ -102,7 +103,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     } catch (reason) {
       if (!abort.signal.aborted && reason instanceof GhostChatError) {
         const told = ghostChatMessage(reason.code);
-        setError(told.text); setHelp(told.action ?? null);
+        setError(told.text); setHelp(told.action ?? null); setLink(told.link ?? null);
       } else setError(abort.signal.aborted ? 'Request cancelled. No answer was saved. A provider request already sent may still be billed.' : reason instanceof Error ? reason.message : 'The request failed.');
     } finally { if (controller.current === abort) { controller.current = null; setProgress(''); } }
   }
@@ -172,13 +173,14 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
                 {onePerPage(entry.sources).map((source) => <div key={source.page} className="source-card"><b>Source · Page {source.page}</b><p>{source.text.slice(0, 300)}</p></div>)}
               </details>
               {index === conversation.length - 1 && host && meta && <p className="ai-billing" role="status">{meta.preview ? 'Free preview: a short sample. The full result uses your Ghost Chat balance.' : meta.billing === 'free' ? `Free answer · ${meta.freeLeft ?? 0} free message${meta.freeLeft === 1 ? '' : 's'} left today.` : 'Paid from your Ghost Chat balance.'}</p>}
+              {index === conversation.length - 1 && host && shouldOfferGhostChat(meta) && <a className="button aqua" href={GET_GHOST_CHAT.href} target="_blank" rel="noopener noreferrer">{GET_GHOST_CHAT.label}</a>}
               {index === conversation.length - 1 && host && meta?.preview && <button type="button" className="button quiet" onClick={() => askGhostChat(host, 'add-funds')}>Open Ghost Chat Wallet</button>}
             </div>
           </div>
         </Fragment>)}
 
         {busy && <div className="chat-row from-pip"><Mascot compact excited /><div className="chat-bubble from-pip is-typing" role="status"><p>{progress}</p><button className="button quiet" onClick={() => controller.current?.abort()}>Cancel request</button></div></div>}
-        {error && <div className="chat-row from-pip"><Mascot compact /><div className="chat-bubble from-pip is-error" role="alert"><p>{error}</p>{host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}</div></div>}
+        {error && <div className="chat-row from-pip"><Mascot compact /><div className="chat-bubble from-pip is-error" role="alert"><p>{error}</p>{host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}{host && link && <a className="button aqua" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>}</div></div>}
       </div>
 
       <footer className="pip-chat-composer">
