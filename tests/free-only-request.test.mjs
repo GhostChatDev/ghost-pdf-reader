@@ -17,7 +17,8 @@ function fakeWindow() {
   return { sent, reply };
 }
 
-test('a question from a fresh tab is sent free-only', async () => {
+// Not a free-only check: the request itself carries no free-only flag yet (Ghost Chat decides billing).
+test('a free answer still comes through after the paid-answer guard', async () => {
   const { askThroughGhostChat } = await import('../src/lib/ghostchat.ts');
   const { sent, reply } = fakeWindow();
   const answer = askThroughGhostChat(host, 'What is on page 2?', [], new AbortController().signal);
