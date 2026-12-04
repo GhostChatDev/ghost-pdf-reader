@@ -70,6 +70,12 @@ export function shouldOfferGhostChat(meta: AnswerMeta | null): boolean {
   return Boolean(meta && meta.billing === 'free' && meta.freeLeft === 0);
 }
 
+// Which Ghost Chat button (sign in / wallet) to show. None when the plain link is offered instead: used-up free messages
+// never push people toward paid credit.
+export function walletAction(told: { action?: 'sign-in' | 'add-funds'; link?: unknown }): 'sign-in' | 'add-funds' | null {
+  return told.link ? null : told.action ?? null;
+}
+
 // What to tell the person for each of Ghost Chat's error codes, and which button helps.
 export function ghostChatMessage(code: string): { text: string; action?: 'sign-in' | 'add-funds'; link?: typeof GET_GHOST_CHAT } {
   if (code === 'sign_in') return { text: 'Sign in to Ghost Chat to use AI. Reading stays free.', action: 'sign-in' };

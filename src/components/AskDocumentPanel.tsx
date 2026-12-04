@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, SendHorizontal, X } from 'lucide-react';
 import type { ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
-import { askGhostChat, askThroughGhostChat, GET_GHOST_CHAT, GhostChatError, ghostChatHost, ghostChatMessage, shouldOfferGhostChat, type AnswerMeta } from '../lib/ghostchat';
+import { askGhostChat, askThroughGhostChat, GET_GHOST_CHAT, GhostChatError, ghostChatHost, ghostChatMessage, shouldOfferGhostChat, walletAction, type AnswerMeta } from '../lib/ghostchat';
 import { ACTIONS, citedPages, taskFor, type TaskId } from '../lib/ai-tasks';
 import Mascot from './Mascot';
 import './pip-chat.css';
@@ -103,7 +103,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     } catch (reason) {
       if (!abort.signal.aborted && reason instanceof GhostChatError) {
         const told = ghostChatMessage(reason.code);
-        setError(told.text); setHelp(told.action ?? null); setLink(told.link ?? null);
+        setError(told.text); setHelp(walletAction(told)); setLink(told.link ?? null);
       } else setError(abort.signal.aborted ? 'Request cancelled. No answer was saved. A provider request already sent may still be billed.' : reason instanceof Error ? reason.message : 'The request failed.');
     } finally { if (controller.current === abort) { controller.current = null; setProgress(''); } }
   }
@@ -180,7 +180,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
         </Fragment>)}
 
         {busy && <div className="chat-row from-pip"><Mascot compact excited /><div className="chat-bubble from-pip is-typing" role="status"><p>{progress}</p><button className="button quiet" onClick={() => controller.current?.abort()}>Cancel request</button></div></div>}
-        {error && <div className="chat-row from-pip"><Mascot compact /><div className="chat-bubble from-pip is-error" role="alert"><p>{error}</p>{host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}{host && link && <a className="button aqua" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>}</div></div>}
+        {error && <div className="chat-row from-pip"><Mascot compact /><div className={`chat-bubble from-pip ${link ? 'is-notice' : 'is-error'}`} role={link ? 'status' : 'alert'}><p>{error}</p>{host && help && <button type="button" className="button aqua" onClick={() => askGhostChat(host, help)}>{help === 'sign-in' ? 'Sign in to Ghost Chat' : 'Open Ghost Chat Wallet'}</button>}{host && link && <a className="button aqua" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>}</div></div>}
       </div>
 
       <footer className="pip-chat-composer">
