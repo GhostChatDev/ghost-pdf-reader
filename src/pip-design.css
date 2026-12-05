@@ -91,7 +91,7 @@
 .library-heading strong{font:800 20px/1.2 'Manrope',sans-serif;color:var(--ink)}
 .file-list>li{border-radius:14px;background:var(--surface);box-shadow:0 4px 14px #2d313014;transition:transform .14s ease-out,box-shadow .22s ease-out}
 .file-list>li:hover{transform:translateY(-1px);box-shadow:0 8px 20px #2d31301f}
-.file-badge{flex:0 0 auto;display:grid;place-items:center;width:34px;height:40px;border-radius:4px 10px 4px 4px;background:#7A7873;color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px}
+.file-badge{flex:0 0 auto;display:grid;place-items:center;width:34px;height:40px;border-radius:4px 10px 4px 4px;background:#6B6862;color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px}
 .file-open small{font-variant-numeric:tabular-nums}
 
 /* Motion: entrances and feedback, removed under reduced motion */
