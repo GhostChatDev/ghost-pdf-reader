@@ -76,9 +76,9 @@ export async function documentIdOf(file: File): Promise<string> {
 
 export async function parseDocument(file: File, password?: string): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const id = await documentIdOf(file);
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
+  const id = await documentIdOf(file);
   const isImage = imageExtensions.includes(extension);
   // Markdown becomes pages too (markdown-pages.ts, loaded only when one is opened), with each page's text.
   const isMarkdown = extension === 'md' || extension === 'markdown';
