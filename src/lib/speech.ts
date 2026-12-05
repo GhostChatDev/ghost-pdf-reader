@@ -6,7 +6,9 @@
 // No runtime imports: the tests load this file directly.
 
 export type Sentence = { page: number; text: string };
-export const RATES = [0.75, 1, 1.25, 1.5, 2] as const;
+export const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+// The speed saved on this device (localStorage), used again only when it is still one of RATES; otherwise 1x.
+export const savedRateFrom = (stored: string | null): number => { const r = Number(stored); return stored && (RATES as readonly number[]).includes(r) ? r : 1; };
 // About 4 hours of reading. A whole book never sits in a phone's memory twice; the next part is queued when it ends.
 export const MAX_QUEUED_CHARS = 200_000;
 
@@ -47,6 +49,22 @@ export function sentencesFrom(text: string, fromPage = 1, maxChars = MAX_QUEUED_
     }
   }
   return out;
+}
+
+// "Read from here": the sentence on `page` that holds the start of the selected text. Spaces and line breaks are left
+// out on both sides (a selection over two lines of a PDF has a line break, or no space at all, where the text has one).
+// `at`: where on the page the selection starts (letters before it, spaces left out), so a word that is also in an
+// earlier sentence is not taken for that one; used only when the words are there. Not found: the page's first sentence.
+export function sentenceAt(sentences: Sentence[], page: number, selection: string, at = -1): number {
+  const first = sentences.findIndex((s) => s.page === page);
+  const bare = (t: string) => t.replace(/\s+/g, '').toLocaleLowerCase();
+  const want = bare(selection).slice(0, 40);
+  if (first < 0 || !want) return Math.max(0, first);
+  const ends: number[] = [];
+  let joined = '';
+  for (let i = first; i < sentences.length && sentences[i].page === page; i++) { joined += bare(sentences[i].text); ends.push(joined.length); }
+  const hit = at >= 0 && joined.startsWith(want, at) ? at : joined.indexOf(want);
+  return hit < 0 ? first : first + ends.findIndex((end) => hit < end);
 }
 
 // The document's language (as Ghost Chat's read aloud does it): its script, or common words for Latin and Cyrillic.

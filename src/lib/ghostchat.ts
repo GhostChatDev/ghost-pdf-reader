@@ -27,7 +27,10 @@ export class GhostChatError extends Error {
 // What Ghost Chat says about an answer: free (and how many free questions are left today, and whether it was a short
 // free preview of a heavy task) or paid from the balance.
 export type AnswerMeta = { billing?: string; freeLeft?: number; preview?: boolean };
-export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal, task: string = 'ask', onMeta?: (meta: AnswerMeta) => void): Promise<string> {
+// What the document is and the page on screen (the owner, 1 Dec 2026), so Pip can say which exercise and how. Optional:
+// a Ghost Chat that doesn't know it yet ignores it.
+export type DocFacts = { name: string; kind: string; pages: number; page: number };
+export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal, task: string = 'ask', onMeta?: (meta: AnswerMeta) => void, doc?: DocFacts): Promise<string> {
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent) => {
@@ -53,7 +56,7 @@ export function askThroughGhostChat(host: string, question: string, chunks: Chun
     }
     window.addEventListener('message', onMessage);
     signal.addEventListener('abort', onAbort, { once: true });
-    window.parent.postMessage({ type: 'pipreader:ask', id, task, question: question.slice(0, 4000), chunks }, host);
+    window.parent.postMessage({ type: 'pipreader:ask', id, task, question: question.slice(0, 4000), chunks, ...(doc ? { doc } : {}) }, host);
   });
 }
 
@@ -72,4 +75,27 @@ export function ghostChatMessage(code: string): { text: string; action?: 'sign-i
   if (code === 'bad_request') return { text: 'That question or passage is too long. Ask something shorter.' };
   if (code === 'timeout') return { text: 'Ghost Chat took too long to answer. Try again.' };
   return { text: 'The AI request failed. Try again.' };
+}
+
+// Ghost Chat's "Open in PipReader" button (the owner, 30 Nov 2026: "make them connect make them 1"): the Ghost Chat page
+// hands over the file itself, by message (its bytes, never a link), with its name and type. Taken only from that page
+// (the frame's parent, on Ghost Chat's own site); anything else is ignored. Size and type are checked like any file
+// chosen here (importFiles), so a file too big or of an unknown type gets the same plain message.
+export function fileFromGhostChat(event: { origin: string; source: unknown; data: unknown }, host: string | null, parent: unknown): File | null {
+  if (!host || event.origin !== host || event.source !== parent) return null;
+  const data = event.data as { type?: unknown; name?: unknown; mime?: unknown; bytes?: unknown } | null;
+  if (data?.type !== 'ghostchat:open-file' || !(data.bytes instanceof ArrayBuffer) || !data.bytes.byteLength || typeof data.name !== 'string') return null;
+  let name = data.name.replace(/[\\/\u0000-\u001f\u007f]/g, ' ').trim();
+  if (name.length > 200) {
+    const dot = name.lastIndexOf('.');
+    const ext = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : '';
+    name = name.slice(0, 200 - ext.length) + ext;
+  }
+  if (!name) return null;
+  return new File([data.bytes], name, { type: typeof data.mime === 'string' ? data.mime.slice(0, 100) : '' });
+}
+
+// Tell the Ghost Chat page that PipReader is listening, so it can send the file (and knows the frame loaded).
+export function sayReady(host: string): void {
+  window.parent.postMessage({ type: 'pipreader:ready' }, host);
 }
