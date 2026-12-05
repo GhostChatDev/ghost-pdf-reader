@@ -22,9 +22,15 @@ the website, so the app gets it.
   foreground service reads the page's whole queue by itself, so it goes on with the screen locked or PipReader in the
   background; its media notification shows the document and its page, with pause, play and a sentence back or on.
   Android 13+ asks for the notification when reading starts. Back in front, the page hears where the reading is.
+- `PenWebView.kt`, `PenButton.kt`: the S Pen's side button. On its own, Chrome never lets a page see it while the pen
+  touches the screen (held as the pen touches down, Chrome keeps the touch for its text selection; pressed later, the
+  page sees only "touching"). So on PipReader's own page a pen touch with the button held reaches the page as the
+  pen's eraser end (a "pen" with buttons 32), and the "Pen side button erases" setting decides what it does. Inside
+  PipReader the button no longer selects text; a long press still does.
 
 ## Checks
-- Unit tests (`./gradlew testDebugUnitTest`): export file names, read aloud's events, page and speed.
+- Unit tests (`./gradlew testDebugUnitTest`): export file names, read aloud's events, page and speed, and which pen
+  touches reach the page as the eraser end.
 - Debug builds log the page's console as `PipReaderPage` and read aloud's events as `PipReaderSpeech`, and accept
   `adb shell am start -n tech.ghostchat.pipreader/.MainActivity --es testFile <name in the app's files folder>` to open
   a file through the page's own file button. Neither is in a release build.

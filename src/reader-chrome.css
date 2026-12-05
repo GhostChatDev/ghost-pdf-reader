@@ -260,6 +260,7 @@
 .app-shell .pdf-stage {
   overflow: hidden;
   margin: 0 auto 24px;
+  min-height: 0; /* never taller than the page: a 380 px box put a photo layer below its picture (shown twice) */
 }
 
 .app-shell .pdf-layout {

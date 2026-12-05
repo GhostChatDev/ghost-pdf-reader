@@ -12,13 +12,13 @@ test('only Ghost Chat (and local tests) count as the host, and only its own answ
   assert.match(bridge, /\^https:\\\/\\\/\(www\\\.\)\?ghostchat\\\.tech\$/);
   assert.match(bridge, /if \(event\.origin !== host \|\| event\.source !== window\.parent\) return;/);
   assert.match(bridge, /data\.id !== id/);
-  assert.match(bridge, /window\.parent\.postMessage\(\{ type: 'pipreader:ask', id, task, question: question\.slice\(0, 4000\), chunks \}, host\)/, 'sent only to the Ghost Chat page, with the task (Ghost Chat decides free or paid)');
+  assert.match(bridge, /window\.parent\.postMessage\(\{ type: 'pipreader:ask', id, task, question: question\.slice\(0, 4000\), chunks, \.\.\.\(doc \? \{ doc \} : \{\}\) \}, host\)/, 'sent only to the Ghost Chat page, with the task (Ghost Chat decides free or paid)');
   assert.doesNotMatch(bridge, /localStorage|privy|token/i, 'never touches Ghost Chat sign-ins');
   assert.match(bridge, /'timeout'/, 'never waits forever');
 });
 
 test('the panel asks through Ghost Chat when inside it, and says what to do for each Ghost Chat answer', () => {
-  assert.match(panel, /if \(host\) return askThroughGhostChat\(host, prompt, excerpts, abort\.signal, task, setMeta\);/);
+  assert.match(panel, /if \(host\) return askThroughGhostChat\(host, prompt, excerpts, abort\.signal, task, setMeta, doc\);/);
   assert.match(panel, /Sign in to Ghost Chat/);
   assert.match(panel, /Open Ghost Chat Wallet/);
   assert.match(panel, /paid from your Ghost Chat balance/);
