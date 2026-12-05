@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
-import type { ReaderDocument } from '../lib/documents';
+import { readingNote, type ReaderDocument } from '../lib/documents';
 import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
 import './read-aloud.css';
 
@@ -85,7 +85,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
       </label>
     </div>
     <p className="read-aloud-now">
-      {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
+      {(!sentences.length && readingNote(document)) || problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
     </p>
     <button className="icon-button" onClick={onClose} aria-label="Stop reading and close"><X size={18} /></button>
   </section>;

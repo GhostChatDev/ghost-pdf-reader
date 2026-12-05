@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, SendHorizontal, X } from 'lucide-react';
-import type { ReaderDocument } from '../lib/documents';
+import { readingNote, type ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
 import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage, type AnswerMeta } from '../lib/ghostchat';
 import { ACTIONS, citedPages, taskFor, type TaskId } from '../lib/ai-tasks';
@@ -183,7 +183,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
 
       <footer className="pip-chat-composer">
         <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
-        {!chunks.length && <p role="status">No readable text. A scanned PDF needs OCR before AI can use it.</p>}
+        {!chunks.length && <p role="status">{readingNote(document) || 'No readable text. A scanned PDF needs OCR before AI can use it.'}</p>}
         {selected && <button type="button" className="chat-suggest" disabled={!ready} onClick={() => void ask('explain')}>Explain the selected text</button>}
         {actionsOpen && <div className="pip-chat-actions" role="menu" aria-label="Pip’s actions">
           {ACTIONS.some((a) => a.language) && <label className="pip-chat-language">Language <input value={language} maxLength={80} onChange={(event) => setLanguage(event.target.value)} /></label>}
