@@ -142,7 +142,7 @@
 .pip-chat .ai-help summary,
 .chat-sources summary {
   cursor: pointer;
-  color: #0E8A7D;
+  color: #0C7F73;
   font-size: 13px;
   font-weight: 700;
 }
@@ -196,7 +196,7 @@
 }
 
 .pip-chat .ai-billing {
-  color: #0E8A7D;
+  color: #0C7F73;
   font-size: 12px;
   font-weight: 650;
 }
@@ -389,6 +389,7 @@ html[data-theme="dark"] .source-card {
 }
 
 html[data-theme="dark"] .pip-chat .ai-help summary,
-html[data-theme="dark"] .chat-sources summary {
+html[data-theme="dark"] .chat-sources summary,
+html[data-theme="dark"] .pip-chat .ai-billing {
   color: #6FD3C6;
 }
