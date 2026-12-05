@@ -1,5 +1,5 @@
 // Real-browser check (Chromium via Playwright): layers like Procreate's (the owner, 30 Nov 2026). Add a photo as a
-// layer (kept at most 2048 px, fitted inside the page), fade it to 50%, give the page a Background colour, draw, hide
+// layer (kept at most 4096 px, fitted inside the page), fade it to 50%, give the page a Background colour, draw, hide
 // and show, reload (all kept), export a PNG (Background, fill, photo, strokes and opacity in the right order), the
 // eraser leaves the photo alone, deleting the layer deletes its photo, a short message when storage refuses, and the
 // layer list fits a 390 px phone. The flattened PDF export is checked too.
@@ -11,8 +11,8 @@ import { chromium } from 'playwright';
 
 const BASE = process.env.APP_URL || 'http://localhost:4173/';
 const picture = await sharp({ create: { width: 800, height: 500, channels: 3, background: '#f4efe4' } }).png().toBuffer();
-// 3000 x 1500 and red: kept at 2048 x 1024, and on the 800 x 500 page it is as wide as the page, 80% of its height, centred.
-const photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#ff0000' } }).png().toBuffer();
+// 5000 x 2500 and red: kept at 4096 x 2048 (picture-quality.mjs: 2048 px on a 4 GB phone), and on the 800 x 500 page it is as wide as the page, 80% of its height, centred.
+const photo = await sharp({ create: { width: 5000, height: 2500, channels: 3, background: '#ff0000' } }).png().toBuffer();
 const near = (actual, expected, what, within = 0.02) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual} (expected about ${expected})`);
 const close = (pixel, expected, what, within = 24) => assert.ok(pixel.every((v, i) => Math.abs(v - expected[i]) <= within), `${what}: rgb(${pixel}) (expected about rgb(${expected}))`);
 
@@ -80,7 +80,7 @@ try {
   near(fit.x, 0, 'photo left'); near(fit.w, 1, 'photo width'); near(fit.y, 0.1, 'photo top'); near(fit.h, 0.8, 'photo height');
   const stored = await photoRecords(page);
   assert.equal(stored.length, 1, 'the photo is kept on the device');
-  assert.deepEqual([stored[0].width, stored[0].height], [2048, 1024], 'at most 2048 px on its long side');
+  assert.deepEqual([stored[0].width, stored[0].height], [4096, 2048], 'at most 4096 px on its long side');
   assert.match(stored[0].type, /^image\/(webp|jpeg)$/, 'compressed');
   console.log(`photo kept as ${stored[0].type}, ${stored[0].width}x${stored[0].height}, ${Math.round(stored[0].bytes / 1024)} KB (from a ${Math.round(photo.length / 1024)} KB PNG)`);
   assert.equal((await page.evaluate(() => localStorage.getItem('pipreader.layersByDocument'))).includes('data:'), false, 'no picture data in the layer list');
@@ -201,7 +201,7 @@ try {
   assert.ok(layout.rows.every((r) => r.fits && r.right <= 390), `phone: every layer row fits (${JSON.stringify(layout.rows)})`);
   assert.ok(layout.controls.every((right) => right <= 390), 'phone: every layer control is on screen');
   await phone.close();
-  console.log('PASS: Procreate layers: a photo layer (2048 px, fitted), opacity, Background colour, fill, hide and show, kept after a reload, in the PNG and PDF exports in order, the eraser leaves photos, delete, storage full, phone width.');
+  console.log('PASS: Procreate layers: a photo layer (4096 px, fitted), opacity, Background colour, fill, hide and show, kept after a reload, in the PNG and PDF exports in order, the eraser leaves photos, delete, storage full, phone width.');
 } catch (error) {
   console.log(`FAIL: ${error instanceof Error ? error.message : error}`);
   process.exitCode = 1;

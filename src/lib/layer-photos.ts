@@ -1,6 +1,7 @@
-// The pictures of photo layers (lib/layers.ts keeps only each one's id and size). A photo is made at most 2048 px on
-// its long side and compressed (WebP, or JPEG where the browser can't make WebP), then kept in this browser's
-// IndexedDB: localStorage holds only about 5 MB, shared with every stroke, and a few photos would fill it.
+// The pictures of photo layers (lib/layers.ts keeps only each one's id and size). A photo is kept as it is when it fits
+// (at most 4096 px on its long side; 2048 px on a 4 GB phone, picture-quality.ts pictureCap), else made that size and
+// compressed (WebP, or JPEG where the browser can't make WebP), then kept in this browser's IndexedDB:
+// localStorage holds only about 5 MB, shared with every stroke, and a few photos would fill it.
 import { useEffect, useState } from 'react';
 import { downscaleSize } from './layers';
 
@@ -79,12 +80,18 @@ export async function photoImages(ids: string[]): Promise<Map<string, ImageBitma
   return out;
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
-// A picked photo, made small enough to keep: at most 2048 px on its long side, compressed.
+const toBlob = (canvas: HTMLCanvasElement, type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+// A picked photo: the file itself when it already fits and shows upright; else made small enough to keep, compressed.
 export async function preparePhoto(file: File): Promise<{ blob: Blob; width: number; height: number }> {
   if (!file.type.startsWith('image/')) throw new Error(PHOTO_UNREADABLE);
+  const { deviceMemory, jpegInfo, pictureCap } = await import('./picture-quality'); // only when a photo is added
   const picture = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error(PHOTO_UNREADABLE); });
-  const { width, height } = downscaleSize(picture.width, picture.height);
+  const { width, height } = downscaleSize(picture.width, picture.height, pictureCap(deviceMemory(), 2048));
+  const upright = file.type !== 'image/jpeg' || jpegInfo(new Uint8Array(await file.arrayBuffer()))?.orientation === 1;
+  if (width === picture.width && upright && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    picture.close();
+    return { blob: file, width, height };
+  }
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

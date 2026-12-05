@@ -61,7 +61,7 @@ export function fitInside(width: number, height: number, boxWidth: number, boxHe
   const w = width * scale, h = height * scale;
   return { x: (boxWidth - w) / 2, y: (boxHeight - h) / 2, width: w, height: h };
 }
-// Kept at most 2048 px on its long side (4 GB phones, the device's storage); never made bigger.
+// Kept at most max px on its long side (layer-photos.ts: 4096, or 2048 on 4 GB phones); never made bigger.
 export function downscaleSize(width: number, height: number, max = 2048) {
   const scale = Math.min(1, max / Math.max(width, height));
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
