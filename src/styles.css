@@ -84,6 +84,11 @@
 .layer-actions{display:flex;flex-direction:column;gap:6px}
 .layer-note{flex-basis:100%;margin:0;padding:8px 10px;border-radius:8px;background:#fff3f0;color:#7c3029;font-size:13px}
 html[data-theme="dark"] .layer-note{background:#3A2422;color:#F6C9C2}
+/* "Delete Layer 2 and everything drawn on it?" takes the whole layer row; in the 40 px eye column it was one word per
+   line (the owner's iPad screenshot, 1 Dec 2026). */
+.drawing-layers li>.layer-note{grid-column:1/-1}
+/* Save notes: the character count and "One download per press" sit apart instead of running together. */
+.export-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-top:6px;color:var(--muted);font-size:12px}
 @container layers (min-width:640px){.drawing-layers li{grid-template-columns:44px minmax(110px,1fr) minmax(330px,340px) 44px 44px 44px}.drawing-layers .layer-extra{grid-column:3;grid-row:1;flex-wrap:nowrap;padding:0 8px}}
 @media(max-width:680px){.layer-actions{flex-direction:row;width:100%}.layer-actions .button{flex:1}}
 /* Pip never covers the heading: on a short window the hero's column squashed Pip's box to 0 px and he spilled over the
