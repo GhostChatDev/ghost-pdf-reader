@@ -27,7 +27,10 @@ export class GhostChatError extends Error {
 // What Ghost Chat says about an answer: free (and how many free questions are left today, and whether it was a short
 // free preview of a heavy task) or paid from the balance.
 export type AnswerMeta = { billing?: string; freeLeft?: number; preview?: boolean };
-export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal, task: string = 'ask', onMeta?: (meta: AnswerMeta) => void): Promise<string> {
+// What the document is and the page on screen (the owner, 1 Dec 2026), so Pip can say which exercise and how. Optional:
+// a Ghost Chat that doesn't know it yet ignores it.
+export type DocFacts = { name: string; kind: string; pages: number; page: number };
+export function askThroughGhostChat(host: string, question: string, chunks: Chunk[], signal: AbortSignal, task: string = 'ask', onMeta?: (meta: AnswerMeta) => void, doc?: DocFacts): Promise<string> {
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent) => {
@@ -53,7 +56,7 @@ export function askThroughGhostChat(host: string, question: string, chunks: Chun
     }
     window.addEventListener('message', onMessage);
     signal.addEventListener('abort', onAbort, { once: true });
-    window.parent.postMessage({ type: 'pipreader:ask', id, task, question: question.slice(0, 4000), chunks }, host);
+    window.parent.postMessage({ type: 'pipreader:ask', id, task, question: question.slice(0, 4000), chunks, ...(doc ? { doc } : {}) }, host);
   });
 }
 
