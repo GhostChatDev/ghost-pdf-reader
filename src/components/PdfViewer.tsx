@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fitZoomFor, isPicture } from '../lib/fit';
 import { usePinchZoom } from './usePinchZoom';
 import type { Layers } from '../lib/layers';
@@ -6,6 +6,8 @@ import type { ReaderDocument } from '../lib/documents';
 import type { TextContent, TextItem as PdfTextItem } from 'pdfjs-dist/types/src/display/api';
 import { DrawingLayer, type DrawingSettings } from './DrawingTools';
 import { textLayerStyle } from '../lib/pdf-layout';
+import { textOfPage } from '../lib/search';
+export const ScanNote = lazy(() => import('./ScanNote'));
 import type { DrawingTool, Stroke } from './DrawingTools';
 
 type TextItem = { text: string; left: number; top: number; width: number; height: number; fontSize: number };
@@ -128,6 +130,8 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} settings={settings} onUndo={onUndo} />
         {overlay}
       </div>
+      {/* A scanned page (a picture with no text) still shows; the reader is told why search and read aloud skip it. */}
+      {!isPicture(document.file) && !textOfPage(document.text, page) && <Suspense fallback={null}><ScanNote text={document.text} page={page} /></Suspense>}
     </div>
   );
 }
