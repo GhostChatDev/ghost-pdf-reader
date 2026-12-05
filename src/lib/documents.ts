@@ -1,5 +1,4 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { documentKey } from './storage';
 
 // The PDF engine (pdf.js, about 400 kB of script) loads with the first PDF, not with the app: the home screen, pictures
@@ -9,9 +8,10 @@ export class EngineLoadError extends Error {
   constructor() { super('The PDF part of PipReader didn’t load. Check your connection, then reload the page. Your files are safe on this device.'); }
 }
 let engine: Promise<typeof import('pdfjs-dist')> | null = null;
+let sideFiles = {}; // pdf-setup.ts: cMaps, standard fonts and image decoders, so no book comes out blank
 function pdfEngine() {
-  engine ??= import('pdfjs-dist').then((pdfjs) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  engine ??= Promise.all([import('pdfjs-dist'), import('./pdf-setup')]).then(([pdfjs, setup]) => {
+    sideFiles = setup.pdfSetup(pdfjs);
     return pdfjs;
   }, () => {
     engine = null; // tried again with the next PDF (a browser may still need a reload for it to work)
@@ -34,9 +34,17 @@ export type ReaderDocument = {
   bookmarks?: number[];
   lastPage?: number;
   openedAt?: number; // when it was last opened (the home screen and the library say "2 hours ago")
+  /** Set while the PDF's text is still being read (lib/pdf-text.ts): how many pages so far. `text` is '' until all are read. */
+  textPagesRead?: number;
 };
+
+// What search, read aloud and Ask Pip say while the text is still being read.
+export function readingNote(doc: ReaderDocument) {
+  if (doc.textPagesRead === undefined) return '';
+  return doc.textPagesRead ? `Reading the text: page ${doc.textPagesRead} of ${doc.pageCount}…` : 'Reading the text…';
+}
 import { extensions, fileProblem } from './search';
-import { imageExtensions, imageFileToPdf } from './image-pdf';
+import { imageExtensions } from './image-pdf';
 export { extensions, matchingPage, matchingSnippets, textOfPage } from './search';
 export const accept = extensions.map((extension) => `.${extension}`).join(',');
 
@@ -68,9 +76,9 @@ export async function documentIdOf(file: File): Promise<string> {
 
 export async function parseDocument(file: File, password?: string): Promise<ReaderDocument> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const id = await documentIdOf(file);
   const problem = fileProblem(file.name, file.size);
   if (problem) throw new Error(problem);
+  const id = await documentIdOf(file);
   const isImage = imageExtensions.includes(extension);
   // Markdown becomes pages too (markdown-pages.ts, loaded only when one is opened), with each page's text.
   const isMarkdown = extension === 'md' || extension === 'markdown';
@@ -79,8 +87,8 @@ export async function parseDocument(file: File, password?: string): Promise<Read
     let pdf: PDFDocumentProxy;
     try {
       // Images become a one-page PDF in the browser, so zoom, drawing and export all work on them.
-      const data = pages ? pages.pdf : isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
-      pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
+      const data = pages ? pages.pdf : isImage ? await (await import('./picture-quality')).imageFileToPdf(file) : await file.arrayBuffer();
+      pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined, ...sideFiles }).promise;
     } catch (error) {
       const err = error as { name?: string; code?: number; message?: string };
       if (err?.name === 'PasswordException' || /password/i.test(err?.message ?? '')) {
@@ -88,13 +96,9 @@ export async function parseDocument(file: File, password?: string): Promise<Read
       }
       throw error;
     }
-    let text = pages ? pages.pageTexts.map((t, i) => `Page ${i + 1}\n${t}\n\n`).join('') : '';
-    for (let pageNumber = 1; !pages && pageNumber <= pdf.numPages; pageNumber += 1) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      text += `Page ${pageNumber}\n${content.items.map((item) => ('str' in item ? item.str : '')).join(' ')}\n\n`;
-    }
-    return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
+    // A PDF opens at once, so page 1 shows straight away; its text is read afterwards (lib/pdf-text.ts).
+    const text = pages ? pages.pageTexts.map((t, i) => `Page ${i + 1}\n${t}\n\n`).join('') : '';
+    return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1, ...(pages ? {} : { textPagesRead: 0 }) };
   }
   // Markdown and every other text-based type are read as plain text; only DOCX/XLSX need a parser.
   const isOffice = extension === 'docx' || extension === 'xlsx';

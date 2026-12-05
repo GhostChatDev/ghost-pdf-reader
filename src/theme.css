@@ -29,8 +29,18 @@ html[data-theme="dark"] .highlight-toast{background:#F1EDE4;color:#1B1F1E}
 html[data-theme="dark"] .document-toolbar{background:#121514;border-color:#2C3231}
 html[data-theme="dark"] .mascot-dots{opacity:.35}
 html[data-theme="dark"] .pdf-stage{scrollbar-color:#4E5856 transparent}
-/* The darker aqua is too dark for text on the dark cards (3.02:1): aqua text gets a lighter aqua, as in PR #76. */
+/* Contrast in dark mode (1 Dec 2026): aqua text gets a lighter aqua (buttons keep the aqua fill); brush previews sit on
+   a paper-white chip, as the ink will on the page; the custom-colour square keeps a visible outline; Lofi's chosen
+   mood line and the volume slider's track stay readable. */
 html[data-theme="dark"] :is(.add-more,.pen-badge,.intro-pen,.eyebrow,.welcome-eyebrow,.upload-card strong,.settings-tone[aria-checked="true"]){color:var(--aqua-text)}
+html[data-theme="dark"] .brush-sample{background:#fff;border-radius:6px}
+html[data-theme="dark"] .custom-color input{border-color:var(--muted)}
+html[data-theme="dark"] .lofi-mood.is-picked small{color:var(--ink)}
+html[data-theme="dark"] .lofi-panel input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
+html[data-theme="dark"] .lofi-panel input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#7A8481}
+html[data-theme="dark"] .lofi-panel input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#7A8481}
+html[data-theme="dark"] .lofi-panel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border:0;border-radius:50%;background:var(--ink)}
+html[data-theme="dark"] .lofi-panel input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--ink)}
 /* PDF pages and canvases stay paper-white so the document itself stays readable */
 html[data-theme="dark"] .pdf-page{background:#fff;box-shadow:0 2px 20px #0008}
 
