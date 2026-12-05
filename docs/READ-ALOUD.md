@@ -19,7 +19,7 @@ The code is `src/lib/speech.ts` (`nativeSpeech`, `createReader`) and `src/compon
 | `pause()` | Pauses after or within the current sentence. |
 | `resume()` | Goes on from the current sentence. |
 | `stop()` | Stops and forgets the queue (the bar was closed). |
-| `rate(value)` | Optional: changes the speed (0.75 to 2) without starting over. Without it, the page sends `speak` again. |
+| `rate(value)` | Optional: changes the speed (0.25 to 2) without starting over. Without it, the page sends `speak` again. |
 
 `job`:
 

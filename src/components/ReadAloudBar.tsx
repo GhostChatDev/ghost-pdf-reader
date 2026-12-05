@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { readingNote, type ReaderDocument } from '../lib/documents';
-import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
+import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, savedRateFrom, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
 import './read-aloud.css';
 
 const RATE_KEY = 'pipreader.readRate';
-const savedRate = () => { try { const r = Number(localStorage.getItem(RATE_KEY)); return (RATES as readonly number[]).includes(r) ? r : 1; } catch { return 1; } };
+const savedRate = () => { try { return savedRateFrom(localStorage.getItem(RATE_KEY)); } catch { return 1; } };
 type SpeechWindow = Window & { __pipSpeech?: (e: NativeEvent) => void };
 // How to turn on the device's voice: loaded only when there's no voice or speaking fails.
 const VoiceHelp = lazy(() => import('./VoiceHelp'));
