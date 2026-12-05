@@ -17,7 +17,7 @@ type PageProps = {
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
   onReadFrom?: (page: number, text: string, at: number) => void; // "Read from here": `at` = letters before it on the page
   tool: DrawingTool; color: string; size: number; opacity: number;
-  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
+  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers; onLayers?: (layers: Layers) => void;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number, fitted?: boolean) => void; fitToken?: number;
   whole?: boolean; // one page on screen: the whole reading area is its canvas (two fingers anywhere zoom it)
   settings?: DrawingSettings & { pinchZoom?: boolean }; onUndo?: () => void; // Settings (lib/settings.ts)
@@ -33,7 +33,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
 const fittedTokens = new Map<string, number>();
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, onReadFrom, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, onReadFrom, tool, color, size, opacity, strokes, onStrokes, layers, onLayers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -141,7 +141,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} settings={settings} onUndo={onUndo} />
+        <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} onLayers={onLayers} settings={settings} onUndo={onUndo} />
         {overlay}
       </div>
       {/* A scanned page (a picture with no text) still shows; the reader is told why search and read aloud skip it. */}

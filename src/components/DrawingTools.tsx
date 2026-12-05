@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, ImagePlus, Layers3, MousePointer2, Palette, PenLine, Pencil, Plus, Redo2, StickyNote, Trash2, Undo2 } from 'lucide-react';
+import { Brush, ChevronDown, ChevronUp, Eraser, Eye, EyeOff, Highlighter, ImagePlus, LassoSelect, Layers3, MousePointer2, Palette, PenLine, Pencil, Plus, Redo2, StickyNote, Trash2, Undo2 } from 'lucide-react';
 import { BRUSHES, brushLook, brushWidth, isLibraryBrush } from '../lib/brushes';
 import { BACKGROUND, addLayer, backgroundOf, defaultLayers, drawOnActive, fitInside, layerStack, moveLayer, opacityOf, photosOf, renameLayer, setActive, setBackground, setFill, setOpacity, toggleLayer, type Layers } from '../lib/layers';
 import { usePhotoUrls } from '../lib/layer-photos';
 import { scrollPageBy } from './usePinchZoom';
+// Pick: loaded the first time it is used. Offline, or after a new version went live, that load can fail: say so on the
+// page instead of taking the whole reader down.
+const PickLayer = lazy(() => import('./PickLayer').catch(() => ({ default: PickUnavailable })));
+function PickUnavailable() {
+  return <p className="layer-note" role="alert" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 5 }}>Pick could not load. Check your internet connection, then reload PipReader.</p>;
+}
 
 import {
   createDrawingEngineState,
@@ -47,7 +53,7 @@ export function DrawingToolbar({ tool, color, size, opacity, canUndo, canRedo, h
   const [clearing, setClearing] = useState(false); // Clear page drawing asks here, never in the browser's own box
   // Each tool its own icon and its name under it: Pen, Pencil and Sticky note all wore one brush, so the owner took the
   // sticky note for a brush (30 Nov 2026).
-  const tools = [{ id: 'select' as const, label: 'Select text', short: 'Select', Icon: MousePointer2 }, { id: 'pen' as const, label: 'Pen', short: 'Pen', Icon: PenLine }, { id: 'pencil' as const, label: 'Pencil', short: 'Pencil', Icon: Pencil }, { id: 'marker' as const, label: 'Marker', short: 'Marker', Icon: Brush }, { id: 'highlighter' as const, label: 'Highlighter', short: 'Highlight', Icon: Highlighter }, { id: 'note' as const, label: 'Sticky note', short: 'Note', Icon: StickyNote }, { id: 'eraser' as const, label: 'Eraser', short: 'Eraser', Icon: Eraser }];
+  const tools = [{ id: 'select' as const, label: 'Select text', short: 'Select', Icon: MousePointer2 }, { id: 'pick' as const, label: 'Select drawings, notes and pictures', short: 'Pick', Icon: LassoSelect }, { id: 'pen' as const, label: 'Pen', short: 'Pen', Icon: PenLine }, { id: 'pencil' as const, label: 'Pencil', short: 'Pencil', Icon: Pencil }, { id: 'marker' as const, label: 'Marker', short: 'Marker', Icon: Brush }, { id: 'highlighter' as const, label: 'Highlighter', short: 'Highlight', Icon: Highlighter }, { id: 'note' as const, label: 'Sticky note', short: 'Note', Icon: StickyNote }, { id: 'eraser' as const, label: 'Eraser', short: 'Eraser', Icon: Eraser }];
   return <div className="drawing-toolbar" aria-label="Drawing tools">
     <div className="drawing-tools">{tools.map(({ id, label, short, Icon }) => <button key={id} className={`icon-button tool-button ${tool === id ? 'active' : ''}`} aria-label={label} aria-pressed={tool === id} title={label} onClick={() => onTool(id)}><Icon size={18} /><span className="tool-name">{short}</span></button>)}<button className={`icon-button tool-button brushes-toggle ${isLibraryBrush(tool) ? 'active' : ''}`} aria-label="More brushes" title="More brushes" aria-expanded={brushesOpen} aria-pressed={isLibraryBrush(tool)} onClick={() => setBrushesOpen(!brushesOpen)}><Palette size={18} /><span className="tool-name">Brushes</span></button></div>
     {brushesOpen && <div className="brush-library" role="group" aria-label="Brushes">{BRUSHES.map((brush) => <button key={brush.id} type="button" aria-pressed={tool === brush.id} onClick={() => { onTool(brush.id); setBrushesOpen(false); }}><BrushSample tool={brush.id} color={color} /><span><strong>{brush.label}</strong><small>{brush.hint}</small></span></button>)}</div>}
@@ -161,8 +167,9 @@ export type DrawingSettings = Pick<DrawingEngineConfig, 'fingerDraws' | 'penOnly
 // width and height: the page on screen (pixels); pageWidth and pageHeight: the same page at 100% (page units). Lines are
 // kept in page units, so they stay on their spot of the page at every zoom (and the exports, which draw the page at
 // 100%, put them where they were drawn). The brush size is on screen while drawing, like Procreate: zoom in to draw finer.
-export function DrawingLayer({ width, height, pageWidth = width, pageHeight = height, tool, color, size, opacity, strokes, layers, onChange, onPinchZoom, onTwoFingerPan, settings, onUndo }: {
+export function DrawingLayer({ width, height, pageWidth = width, pageHeight = height, tool, color, size, opacity, strokes, layers, onChange, onLayers, onPinchZoom, onTwoFingerPan, settings, onUndo }: {
   width: number; height: number; pageWidth?: number; pageHeight?: number; tool: DrawingTool; color: string; size: number; opacity: number; strokes: Stroke[]; layers?: Layers; onChange: (strokes: Stroke[]) => void;
+  onLayers?: (layers: Layers) => void; // Pick's Delete took a picture off its layer
   onPinchZoom?: (scaleRatio: number) => void; onTwoFingerPan?: (dx: number, dy: number) => void; settings?: DrawingSettings; onUndo?: () => void;
 }) {
   const [, setTick] = useState(0);
@@ -213,7 +220,7 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
   function move(event: React.PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
     // A pen above the page (S Pen's hover, Apple Pencil's hover): a ring shows where and how big it will draw.
-    if (event.pointerType === 'pen' && event.buttons === 0 && tool !== 'select') setHover({ x: (event.clientX - box.left) * pageWidth / (box.width || 1), y: (event.clientY - box.top) * pageHeight / (box.height || 1) });
+    if (event.pointerType === 'pen' && event.buttons === 0 && tool !== 'select' && tool !== 'pick') setHover({ x: (event.clientX - box.left) * pageWidth / (box.width || 1), y: (event.clientY - box.top) * pageHeight / (box.height || 1) });
     else if (hover) setHover(null);
     const res = handleDrawingPointerMove(engine.current, pointerInput(event, box), getConfig());
     if (res.prevented) event.preventDefault();
@@ -249,8 +256,8 @@ export function DrawingLayer({ width, height, pageWidth = width, pageHeight = he
       </g>;
     })}
     {draftOnTop && drafts.map(paint)}
-    {hover && tool !== 'select' && <circle className="brush-hover" cx={hover.x} cy={hover.y} r={Math.max(1.5 / scale, ring)} />}
-  </svg>{noteAt && <NoteSheet onAdd={addNote} onCancel={() => setNoteAt(null)} />}</>;
+    {hover && tool !== 'select' && tool !== 'pick' && <circle className="brush-hover" cx={hover.x} cy={hover.y} r={Math.max(1.5 / scale, ring)} />}
+  </svg>{tool === 'pick' && <Suspense fallback={null}><PickLayer width={width} height={height} pageWidth={pageWidth} pageHeight={pageHeight} strokes={strokes} layers={shownLayers} onChange={onChange} onLayers={onLayers} /></Suspense>}{noteAt && <NoteSheet onAdd={addNote} onCancel={() => setNoteAt(null)} />}</>;
 }
 
 // The sticky note's words, asked in PipReader's own small box: never the browser's prompt, which the Android app showed

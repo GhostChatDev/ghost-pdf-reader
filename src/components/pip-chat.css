@@ -62,7 +62,7 @@
 }
 
 .pip-chat-doc span {
-  color: #E65C4F;
+  color: #B5443A;
   font-weight: 650;
 }
 
@@ -368,6 +368,10 @@ html[data-theme="dark"] .pip-chat-doc,
 html[data-theme="dark"] .pip-chat-note,
 html[data-theme="dark"] .chat-bubble.is-typing p {
   color: #B5B0A6;
+}
+
+html[data-theme="dark"] .pip-chat-doc span {
+  color: #E65C4F;
 }
 
 html[data-theme="dark"] .chat-bubble {
