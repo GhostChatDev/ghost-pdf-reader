@@ -15,5 +15,16 @@ export function fitZoomFor(page: { width: number; height: number }, area: { widt
   return clampZoom(Math.floor(fit * 100) / 100); // rounded down: a fit never spills over by a pixel
 }
 
+// The Zoom out button and the - key (the owner, 1 Dec 2026: "when zoom out its blur"): down to the fit when the page
+// fits under 60% (a big picture, a wide page), never past it, so the page is never smaller than the screen fits.
+export const ZOOM_OUT_FLOOR = 0.6;
+export function zoomOutFloor(fit: number): number {
+  return fit > 0 ? clampZoom(Math.min(ZOOM_OUT_FLOOR, fit)) : ZOOM_OUT_FLOOR;
+}
+export function zoomOut(zoom: number, fit: number): number {
+  const floor = zoomOutFloor(fit);
+  return zoom <= floor ? zoom : Math.max(floor, clampZoom(zoom - 0.2));
+}
+
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;
 export const isPicture = (file: { name?: string; type?: string } | undefined) => Boolean(file && (file.type?.startsWith('image/') || PICTURE.test(file.name ?? '')));
