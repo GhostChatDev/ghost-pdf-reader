@@ -17,7 +17,7 @@ type PageProps = {
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
   onReadFrom?: (page: number, text: string, at: number) => void; // "Read from here": `at` = letters before it on the page
   tool: DrawingTool; color: string; size: number; opacity: number;
-  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
+  strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers; onLayers?: (layers: Layers) => void;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number, fitted?: boolean) => void; fitToken?: number;
   whole?: boolean; // one page on screen: the whole reading area is its canvas (two fingers anywhere zoom it)
   settings?: DrawingSettings & { pinchZoom?: boolean }; onUndo?: () => void; // Settings (lib/settings.ts)
@@ -33,7 +33,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
 const fittedTokens = new Map<string, number>();
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, onReadFrom, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, onReadFrom, tool, color, size, opacity, strokes, onStrokes, layers, onLayers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -43,29 +43,26 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   // The drawing in progress on this page's one canvas: a new page, zoom or turn cancels it and waits for it to stop
   // before drawing again (turning pages faster than they draw showed "Cannot use the same canvas...").
   const drawing = useRef<{ cancel: () => void; promise: Promise<unknown> } | null>(null);
+  const drawnZoom = useRef(0); // the zoom last drawn at: a zoom that arrives while a page is still drawing waits until zooming settles, then draws once (a single step, like Fit, draws at once)
 
   useEffect(() => {
     if (!document.pdf) return;
     let alive = true;
     setError('');
-    void document.pdf.getPage(page).then(async (pdfPage) => {
+    // Sharp at every zoom: drawn with as many pixels as the screen shows (src/lib/render-scale.ts, loaded with the first page).
+    void Promise.all([document.pdf.getPage(page), import('../lib/render-scale')]).then(async ([pdfPage, { drawPage }]) => {
+      if (drawnZoom.current && drawnZoom.current !== zoom && drawing.current) await new Promise((settled) => setTimeout(settled, 150));
       if (!alive) return;
       const before = drawing.current;
       if (before) { before.cancel(); await before.promise.catch(() => {}); }
-      if (!alive) return;
-      const viewport = pdfPage.getViewport({ scale: zoom, rotation: (pdfPage.rotate + rotation) % 360 });
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      const context = canvas.getContext('2d');
-      if (!context) return;
-      const task = pdfPage.render({ canvas, canvasContext: context, viewport });
+      const drawn = alive && canvasRef.current && drawPage(pdfPage, canvasRef.current, zoom, rotation);
+      if (!drawn) return;
+      const { task, scale1 } = drawn;
       drawing.current = task;
       try { await task.promise; } finally { if (drawing.current === task) drawing.current = null; }
       if (!alive) return;
-      const scale1 = pdfPage.getViewport({ scale: 1, rotation: (pdfPage.rotate + rotation) % 360 });
-      setSize({ width: viewport.width, height: viewport.height, pageWidth: scale1.width, pageHeight: scale1.height });
+      drawnZoom.current = zoom;
+      setSize(drawn.size);
       const text = await pdfPage.getTextContent() as TextContent;
       const next = text.items.filter((item): item is PdfTextItem => 'str' in item).map((item) => {
         const tx = scale1.transform;
@@ -80,6 +77,12 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     });
     return () => { alive = false; drawing.current?.cancel(); };
   }, [document, page, zoom, rotation]);
+  // A page that leaves the screen lets go of its sharp pixels at once: iOS Safari keeps them until memory is cleaned
+  // up and draws new pages blank past its total canvas limit (tests/render-scale.test.mjs).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => { if (canvas) { canvas.width = 0; canvas.height = 0; } };
+  }, []);
 
   // Fitted to the screen it's on (src/lib/fit.ts): when a file opens and when Fit is pressed. Waits for the first draw,
   // which gives the page's size: a file opened at 100% never got fitted before (a 2000 px picture on a phone).
@@ -108,7 +111,8 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     let at = -1;
     if (layer && range && layer.contains(range.startContainer)) { const before = new Range(); before.setStart(layer, 0); before.setEnd(range.startContainer, range.startOffset); at = before.toString().replace(/\s+/g, '').length; }
     setPicked({ text: value, at });
-    onSelect(value);
+    // The words line by line, and Cmd/Ctrl+C copies the same (copy-text.ts, loaded the first time text is selected).
+    void import('../lib/copy-text').then((m) => { m.watchCopy(); onSelect(m.selectedPageText() || value); }, () => onSelect(value));
   }
   function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
   async function share() {
@@ -138,7 +142,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <div className="pdf-text" style={textLayerStyle(size_.width, size_.height, zoom)}>
           {items.map((item, index) => <span key={index} style={{ position: 'absolute', left: item.left, top: item.top - item.height, fontSize: item.fontSize, lineHeight: 1 }}>{snippet(item.text)}</span>)}
         </div>
-        <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} settings={settings} onUndo={onUndo} />
+        <DrawingLayer width={size_.width} height={size_.height} pageWidth={size_.pageWidth} pageHeight={size_.pageHeight} tool={tool} color={color} size={size} opacity={opacity} strokes={strokes} layers={layers} onChange={onStrokes} onLayers={onLayers} settings={settings} onUndo={onUndo} />
         {overlay}
       </div>
       {/* A scanned page (a picture with no text) still shows; the reader is told why search and read aloud skip it. */}

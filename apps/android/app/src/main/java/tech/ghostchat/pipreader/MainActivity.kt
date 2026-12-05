@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
-        web = WebView(this).apply {
+        web = PenWebView(this).apply { // the S Pen's side button reaches the page as the pen's eraser end
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(getColor(R.color.paper))
             settings.javaScriptEnabled = true

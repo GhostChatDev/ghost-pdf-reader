@@ -55,7 +55,7 @@ test('a note is made from its text, and a blank or cancelled note leaves nothing
 test('every drawing tool has its own icon and a name you can see', () => {
   const list = tools.match(/const tools = \[(.*?)\];/s)?.[1] ?? '';
   const entries = [...list.matchAll(/id: '(\w+)' as const, label: '([^']+)', short: '([^']+)', Icon: (\w+)/g)].map((m) => ({ id: m[1], label: m[2], short: m[3], icon: m[4] }));
-  assert.deepEqual(entries.map((t) => t.id), ['select', 'pen', 'pencil', 'marker', 'highlighter', 'note', 'eraser']);
+  assert.deepEqual(entries.map((t) => t.id), ['select', 'pick', 'pen', 'pencil', 'marker', 'highlighter', 'note', 'eraser']);
   assert.equal(new Set(entries.map((t) => t.icon)).size, entries.length, `one icon per tool: ${entries.map((t) => `${t.id}=${t.icon}`).join(', ')}`);
   assert.equal(entries.find((t) => t.id === 'note').icon, 'StickyNote');
   assert.equal(entries.find((t) => t.id === 'pen').icon === 'Brush', false, 'the pen is not a brush');
