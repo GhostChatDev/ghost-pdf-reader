@@ -15,6 +15,7 @@ export type ViewMode = 'single' | 'continuous' | 'two-page';
 type PageProps = {
   document: ReaderDocument; page: number; zoom: number; rotation: number; query: string;
   onText: (text: string) => void; selected: string; onSelect: (text: string) => void;
+  onReadFrom?: (page: number, text: string, at: number) => void; // "Read from here": `at` = letters before it on the page
   tool: DrawingTool; color: string; size: number; opacity: number;
   strokes: Stroke[]; onStrokes: (strokes: Stroke[]) => void; layers?: Layers;
   overlay?: React.ReactNode; onFitZoom?: (zoom: number, fitted?: boolean) => void; fitToken?: number;
@@ -32,7 +33,7 @@ type Props = Omit<PageProps, 'overlay' | 'onFitZoom' | 'fitToken' | 'whole'> & {
 const fittedTokens = new Map<string, number>();
 
 // Renders one PDF page: canvas + text layer + drawing layer.
-function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
+function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSelect, onReadFrom, tool, color, size, opacity, strokes, onStrokes, layers, overlay, onFitZoom, fitToken, whole = false, settings, onUndo }: PageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -96,9 +97,18 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   // Pinch, trackpad pinch: Procreate-style zoom of the page and its drawing (usePinchZoom); a quick pinch in fits.
   usePinchZoom(stageRef, canvasRef, { zoom, size: size_, onZoom: (z) => onFitZoom?.(z), onFit: fitNow, whole, pinchZoom: settings?.pinchZoom, twoFingerMove: settings?.twoFingerMove, drawing: tool !== 'select' });
 
+  // The selection made on this page, and where on it it starts (letters before it, spaces left out: see sentenceAt).
+  const [picked, setPicked] = useState<{ text: string; at: number } | null>(null);
   function selectedText() {
-    const value = window.getSelection()?.toString().trim() || '';
-    if (value) onSelect(value);
+    const chosen = window.getSelection();
+    const value = chosen?.toString().trim() || '';
+    if (!value) return;
+    const layer = stageRef.current?.querySelector('.pdf-text');
+    const range = chosen!.rangeCount ? chosen!.getRangeAt(0) : null;
+    let at = -1;
+    if (layer && range && layer.contains(range.startContainer)) { const before = new Range(); before.setStart(layer, 0); before.setEnd(range.startContainer, range.startOffset); at = before.toString().replace(/\s+/g, '').length; }
+    setPicked({ text: value, at });
+    onSelect(value);
   }
   function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
   async function share() {
@@ -121,6 +131,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
         <span>Page {page}</span>
         <button className="button quiet" onClick={copy}>Copy selection</button>
         <button className="button quiet" onClick={() => void share()}>Share selection</button>
+        {onReadFrom && (whole || picked?.text === selected) && <button className="button quiet" onClick={() => onReadFrom(page, selected, picked?.text === selected ? picked.at : -1)}>Read from here</button>}
       </div>}
       <div ref={stageRef} className={`pdf-stage ${tool === 'select' ? 'selecting' : ''}`} onMouseUp={selectedText} onPointerUp={(event) => { if (event.pointerType === 'touch') selectedText(); }} style={{ width: size_.width || '100%', height: size_.height || 400 }}>
         <canvas ref={canvasRef} aria-label={`Page ${page} of ${document.name}`} />

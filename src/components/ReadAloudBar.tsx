@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { readingNote, type ReaderDocument } from '../lib/documents';
-import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, savedRateFrom, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
+import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, savedRateFrom, sentenceAt, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
 import './read-aloud.css';
 
 const RATE_KEY = 'pipreader.readRate';
@@ -11,11 +11,13 @@ type SpeechWindow = Window & { __pipSpeech?: (e: NativeEvent) => void };
 const VoiceHelp = lazy(() => import('./VoiceHelp'));
 
 // The read-aloud bar: reads from the page you're on, shows the sentence it's reading, and turns the pages as it goes.
-// Turning the page yourself starts reading there. Closing the bar stops the voice.
+// Turning the page yourself starts reading there; "Read from here" on selected text starts at its sentence (`start`).
+// Closing the bar stops the voice.
 // Settings (lib/settings.ts): followPages off leaves the page where it is; showSentence off hides the words.
-export default function ReadAloudBar({ document, page, onPage, onClose, followPages = true, showSentence = true }: { document: ReaderDocument; page: number; onPage: (page: number) => void; onClose: () => void; followPages?: boolean; showSentence?: boolean }) {
+export type ReadStart = { page: number; text: string; at: number; n: number };
+export default function ReadAloudBar({ document, page, onPage, onClose, followPages = true, showSentence = true, start }: { document: ReaderDocument; page: number; onPage: (page: number) => void; onClose: () => void; followPages?: boolean; showSentence?: boolean; start?: ReadStart | null }) {
   const pdf = document.kind === 'pdf';
-  const [from, setFrom] = useState({ page: pdf ? page : 1, n: 0 });
+  const [from, setFrom] = useState({ page: start?.page ?? (pdf ? page : 1), n: 0, text: start?.text ?? '', at: start?.at ?? -1 });
   const sentences = useMemo(() => sentencesFrom(document.text, from.page), [document.text, from]);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -29,8 +31,11 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
   const follow = useRef(followPages);
   follow.current = followPages;
 
+  const started = useRef(start?.n);
+
   useEffect(() => {
-    setProblem(''); setIndex(0); setFinished(false);
+    const first = from.text ? sentenceAt(sentences, from.page, from.text, from.at) : 0;
+    setProblem(''); setIndex(first); setFinished(false);
     if (!sentences.length) { setPlaying(false); setProblem('There’s no text to read from this page on.'); return; }
     const w = window as SpeechWindow;
     const native = nativeSpeech(w);
@@ -57,21 +62,27 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
     // silence): the help waits a moment, then offers the steps if there's still none.
     if (!native && synth && !pickVoice(synth.getVoices(), lang)) setHelp((h) => h || 'watch');
     w.__pipSpeech = (e) => r.handle(e);
-    r.start(0, rateNow.current);
+    r.start(first, rateNow.current);
     setPlaying(true);
     return () => { r.stop(); if (w.__pipSpeech) delete w.__pipSpeech; reader.current = null; };
   }, [sentences]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // You turned the page: read from there.
   useEffect(() => {
-    if (pdf && page !== shown.current) { shown.current = page; setFrom((f) => ({ page, n: f.n + 1 })); }
+    if (pdf && page !== shown.current) { shown.current = page; setFrom((f) => ({ page, n: f.n + 1, text: '', at: -1 })); }
   }, [page, pdf]);
+  // Read from here, with the bar already open: start again at the chosen sentence.
+  useEffect(() => {
+    if (!start || start.n === started.current) return;
+    started.current = start.n;
+    setFrom((f) => ({ page: start.page, n: f.n + 1, text: start.text, at: start.at }));
+  }, [start]);
 
   const toggle = () => {
     const r = reader.current;
     if (!r) return;
     if (playing) { r.pause(); setPlaying(false); }
-    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1 })); } // read again from the page on screen
+    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1, text: '', at: -1 })); } // read again from the page on screen
     else { setProblem(''); r.resume(); setPlaying(true); }
   };
   const changeRate = (value: number) => {
