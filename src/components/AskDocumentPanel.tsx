@@ -2,14 +2,14 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, SendHorizontal, X } from 'lucide-react';
 import { readingNote, type ReaderDocument } from '../lib/documents';
 import { sessionGet, sessionSet } from '../lib/storage';
-import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage, type AnswerMeta } from '../lib/ghostchat';
+import { askGhostChat, askThroughGhostChat, GhostChatError, ghostChatHost, ghostChatMessage, type AnswerMeta, type DocFacts } from '../lib/ghostchat';
 import { ACTIONS, citedPages, taskFor, type TaskId } from '../lib/ai-tasks';
 import Mascot from './Mascot';
 import './pip-chat.css';
 
 type Chunk = { page: number; text: string };
 type HistoryEntry = { prompt: string; answer: string; sources: Chunk[] };
-type Props = { document: ReaderDocument; selected: string; onClose: () => void; onPage: (page: number) => void; onAnswer: (answer: string) => void };
+type Props = { document: ReaderDocument; page: number; selected: string; onClose: () => void; onPage: (page: number) => void; onAnswer: (answer: string) => void };
 
 function chunksFor(document: ReaderDocument): Chunk[] {
   const sections = document.kind === 'pdf'
@@ -30,7 +30,7 @@ const onePerPage = (sources: Chunk[]) => sources.filter((source, index, all) => 
 // Ask Pip, as a chat (the owner's mockups, 30 Nov 2026): your questions and Pip's answers as bubbles, each answer with
 // "Page N · Tap to view" chips that open that page, and a composer at the bottom with + for Pip's actions. The chat for
 // a document is kept for this tab. On a phone it fills the screen; on a desktop it's a side panel.
-export default function AskDocumentPanel({ document, selected, onClose, onPage, onAnswer }: Props) {
+export default function AskDocumentPanel({ document, page, selected, onClose, onPage, onAnswer }: Props) {
   const [question, setQuestion] = useState('');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
@@ -60,10 +60,11 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
     controller.current = abort;
     setError(''); setHelp(null); setMeta(null); setProgress('Pip is reading the pages…');
     const chosen = taskFor(pick);
+    const doc: DocFacts = { name: document.name, kind: document.kind, pages: document.pageCount, page };
     async function request(prompt: string, excerpts: Chunk[], task: TaskId) {
-      if (host) return askThroughGhostChat(host, prompt, excerpts, abort.signal, task, setMeta);
+      if (host) return askThroughGhostChat(host, prompt, excerpts, abort.signal, task, setMeta, doc);
       const response = await fetch('/api/ask-document', { method: 'POST', signal: abort.signal,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task, question: prompt, chunks: excerpts }) });
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task, question: prompt, chunks: excerpts, doc }) });
       const type = response.headers.get('content-type') || '';
       if (!type.includes('application/json')) throw new Error('AI works inside Ghost Chat: open ghostchat.tech/reader and sign in. Reading here stays free, and your document stays on this device.');
       const data = await response.json();
@@ -85,12 +86,11 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
         result = summaries.length === 1 ? summaries[0].text : await request('Combine these partial summaries into one concise summary. Preserve original page citations, not the excerpt numbering. Do not invent missing details.', summaries, 'summary');
       } else {
         const prompt = mode === 'action' && chosen ? chosen.prompt.replace('{language}', language) : question;
-        const terms = prompt.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
         const selectedSource = selected && chunks.find((chunk) => chunk.text.includes(selected));
+        // The page on screen, its neighbours and the best matches (lib/ask-context.ts, loaded only now).
         used = (mode === 'explain' || (mode === 'action' && selectedSource)) && selectedSource
           ? [{ page: selectedSource.page, text: selected.slice(0, 7000) }]
-          : chunks.map((chunk, index) => ({ chunk, index, score: terms.reduce((total, term) => total + (chunk.text.toLowerCase().includes(term) ? 1 : 0), 0) }))
-            .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 6).map(({ chunk }) => chunk);
+          : (await import('../lib/ask-context')).pickExcerpts(chunks, prompt, document.kind === 'pdf' ? page : 1);
         if (mode === 'explain' && !selectedSource) throw new Error('The selection could not be matched to a source page. Select text from the document and try again.');
         result = await request(mode === 'explain' ? 'Explain this selected passage in plain language, citing its source page.' : prompt, used, mode === 'explain' ? 'explain' : mode === 'action' && chosen ? chosen.id : 'ask');
       }
@@ -182,7 +182,7 @@ export default function AskDocumentPanel({ document, selected, onClose, onPage, 
       </div>
 
       <footer className="pip-chat-composer">
-        <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts for AI processing.</label>
+        <label className="ai-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} disabled={busy} />I agree to send document excerpts and the file name for AI processing.</label>
         {!chunks.length && <p role="status">{readingNote(document) || 'No readable text. A scanned PDF needs OCR before AI can use it.'}</p>}
         {selected && <button type="button" className="chat-suggest" disabled={!ready} onClick={() => void ask('explain')}>Explain the selected text</button>}
         {actionsOpen && <div className="pip-chat-actions" role="menu" aria-label="Pip’s actions">
