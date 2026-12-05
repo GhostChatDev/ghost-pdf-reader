@@ -1,5 +1,4 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { documentKey } from './storage';
 
 // The PDF engine (pdf.js, about 400 kB of script) loads with the first PDF, not with the app: the home screen, pictures
@@ -9,9 +8,10 @@ export class EngineLoadError extends Error {
   constructor() { super('The PDF part of PipReader didn’t load. Check your connection, then reload the page. Your files are safe on this device.'); }
 }
 let engine: Promise<typeof import('pdfjs-dist')> | null = null;
+let sideFiles = {}; // pdf-setup.ts: cMaps, standard fonts and image decoders, so no book comes out blank
 function pdfEngine() {
-  engine ??= import('pdfjs-dist').then((pdfjs) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  engine ??= Promise.all([import('pdfjs-dist'), import('./pdf-setup')]).then(([pdfjs, setup]) => {
+    sideFiles = setup.pdfSetup(pdfjs);
     return pdfjs;
   }, () => {
     engine = null; // tried again with the next PDF (a browser may still need a reload for it to work)
@@ -88,7 +88,7 @@ export async function parseDocument(file: File, password?: string): Promise<Read
     try {
       // Images become a one-page PDF in the browser, so zoom, drawing and export all work on them.
       const data = pages ? pages.pdf : isImage ? await imageFileToPdf(file) : await file.arrayBuffer();
-      pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined }).promise;
+      pdf = await (await pdfEngine()).getDocument({ data, password: isImage ? undefined : password || undefined, ...sideFiles }).promise;
     } catch (error) {
       const err = error as { name?: string; code?: number; message?: string };
       if (err?.name === 'PasswordException' || /password/i.test(err?.message ?? '')) {
