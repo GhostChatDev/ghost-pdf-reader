@@ -67,8 +67,12 @@ export type PointerDevice = 'pen' | 'mouse' | 'touch';
 // tilt: 0 a pen held upright, 1 flat on the page; azimuth: the way it leans (radians); t: when (ms). Kept where the pen
 // reports them (tilt and azimuth: S Pen, Apple Pencil): the brushes shade and turn their nib with them.
 export type StrokePoint = { x: number; y: number; pressure: number; pointerType?: PointerDevice; tilt?: number; azimuth?: number; t?: number };
-export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note' | 'fountain' | 'calligraphy' | 'watercolor' | 'crayon' | 'airbrush' | 'monoline'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */;
+export type Stroke = { id: string; tool: 'pen' | 'pencil' | 'marker' | 'highlighter' | 'note' | 'fountain' | 'calligraphy' | 'watercolor' | 'crayon' | 'airbrush' | 'monoline'; color: string; size: number; opacity: number; points: StrokePoint[]; noteText?: string; pointerType?: PointerDevice; layer?: string /* lib/layers.ts: none = Layer 1 */; group?: string /* one paste (lib/clipboard.ts): undone and redone together */;
   unit?: 'page' /* points and size in page units (the page at 100%, as the exports draw it); none: screen pixels at the zoom it was drawn at (before 30 Nov 2026) */ };
+
+// How many lines at the end of a list go back (Undo) or come back (Redo) together: one line, or a whole paste (its
+// lines share a group, lib/clipboard.ts).
+export function lastRun(list: Stroke[]) { const g = list[list.length - 1]?.group; let n = 1; while (g && list[list.length - 1 - n]?.group === g) n += 1; return n; }
 
 // Lines kept the old way (screen pixels of the zoom they were drawn at) slid across the page at every zoom step. Pinned
 // once into page units where they show now (drawn at `scale`, the page's screen pixels per page unit); lines already in

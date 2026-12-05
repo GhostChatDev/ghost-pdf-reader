@@ -111,7 +111,8 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     let at = -1;
     if (layer && range && layer.contains(range.startContainer)) { const before = new Range(); before.setStart(layer, 0); before.setEnd(range.startContainer, range.startOffset); at = before.toString().replace(/\s+/g, '').length; }
     setPicked({ text: value, at });
-    onSelect(value);
+    // The words line by line, and Cmd/Ctrl+C copies the same (copy-text.ts, loaded the first time text is selected).
+    void import('../lib/copy-text').then((m) => { m.watchCopy(); onSelect(m.selectedPageText() || value); }, () => onSelect(value));
   }
   function copy() { if (selected) void navigator.clipboard?.writeText(selected); }
   async function share() {

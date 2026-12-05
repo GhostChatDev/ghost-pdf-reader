@@ -36,7 +36,7 @@ function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRe
 // Each photo's picture as an object URL, made once and shared by the page, the layer list and every zoom.
 const urls = new Map<string, string>();
 const remember = (id: string, blob: Blob) => { if (!urls.has(id)) urls.set(id, URL.createObjectURL(blob)); return urls.get(id) as string; };
-const loadPhoto = (id: string) => run<Blob>('readonly', (store) => store.get(id) as IDBRequest<Blob>).catch(() => undefined);
+export const loadPhoto = (id: string) => run<Blob>('readonly', (store) => store.get(id) as IDBRequest<Blob>).catch(() => undefined);
 
 export async function savePhoto(id: string, blob: Blob): Promise<void> {
   await run('readwrite', (store) => store.put(blob, id));

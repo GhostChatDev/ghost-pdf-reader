@@ -1,12 +1,16 @@
 // The Pick tool, over the drawing layer (DrawingTools; loaded the first time Pick is used, so the first load stays the
 // same size): tap a line, a sticky note or a picture to select it, or draw a loop around several. A dashed frame shows
 // what is selected; Delete (the button above the frame, or the Delete or Backspace key) removes it, Escape lets go.
+// Cmd/Ctrl+C copies it, Cmd/Ctrl+V pastes it (lib/clipboard.ts) on this page or another; one Undo takes a paste back.
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { layerStack, type Layers } from '../lib/layers';
-import { deletePhoto } from '../lib/layer-photos';
+import { deletePhoto, loadPhoto, savePhoto } from '../lib/layer-photos';
 import type { Stroke } from '../lib/storage';
+import { copyPicked, firstTime, heldClip, holdClip, pasteClip } from '../lib/clipboard';
 import { boundsOf, hitTest, lassoPick, NONE, photoBoxes, removePicked, type Picked, type Pt } from '../lib/select';
+
+const makeId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `c${Date.now()}${Math.random().toString(36).slice(2)}`);
 
 // Its look, kept here so loading Pick is one small file (a separate .css would add a loader to the first load).
 const LOOK = `.pick-layer{position:absolute;inset:0;width:100%;height:100%;z-index:4;touch-action:none;cursor:default}.pick-loop,.pick-frame{fill:none;stroke:var(--aqua,#0e8a7d)}.pick-frame{fill:color-mix(in srgb,var(--aqua,#0e8a7d) 8%,transparent)}.pick-delete{position:absolute;z-index:5;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#172a26);font:inherit;font-size:14px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}`;
@@ -41,12 +45,35 @@ export default function PickLayer({ width, height, pageWidth, pageHeight, stroke
     setPicked(NONE);
   }
   const frame = boundsOf(shown, photos, picked);
-  useEffect(() => { // the keys, only while something is picked, and never while typing in a box
-    if (!frame) return;
+  function copy() {
+    const blobs: Record<string, Blob> = {};
+    holdClip({ ...copyPicked(strokes, layers, picked), blobs });
+    // Each copied picture's file, read now, so it can still be pasted after the original is deleted.
+    for (const x of layers.layers) if (x.photo && picked.photos.includes(x.id)) { const id = x.photo.id; void loadPhoto(id).then((blob) => { if (blob) blobs[id] = blob; }); }
+  }
+  async function paste() {
+    const clip = heldClip();
+    if (!clip) return;
+    const out = pasteClip(strokes, layers, clip, makeId);
+    holdClip(out.clip);
+    if (out.picked.strokes.length) onChange(out.strokes);
+    setPicked(out.picked);
+    const saved = await Promise.all(out.photos.map(async ({ from, to }) => {
+      const blob = clip.blobs?.[from] ?? await loadPhoto(from);
+      return blob ? savePhoto(to, blob).then(() => true, () => false) : false;
+    }));
+    // A picture whose file could not be read or kept (a full device) is left out, never shown as an empty box.
+    if (saved.some(Boolean) && onLayers) onLayers({ ...out.layers, layers: out.layers.layers.filter((x) => !x.photo || !out.photos.some((p, i) => p.to === x.photo!.id && !saved[i])) });
+  }
+  useEffect(() => { // the keys, never while typing in a box
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
-      if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); remove(); }
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && key === 'v' && !event.shiftKey && !event.altKey) { if (heldClip() && firstTime(event)) { event.preventDefault(); void paste(); } return; }
+      if (!frame) return;
+      if ((event.metaKey || event.ctrlKey) && key === 'c' && !event.shiftKey && !event.altKey) { event.preventDefault(); copy(); }
+      else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); remove(); }
       else if (event.key === 'Escape') setPicked(NONE);
     }
     window.addEventListener('keydown', onKey);
