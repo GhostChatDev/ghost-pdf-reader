@@ -6,7 +6,9 @@
 // No runtime imports: the tests load this file directly.
 
 export type Sentence = { page: number; text: string };
-export const RATES = [0.75, 1, 1.25, 1.5, 2] as const;
+export const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+// The speed saved on this device (localStorage), used again only when it is still one of RATES; otherwise 1x.
+export const savedRateFrom = (stored: string | null): number => { const r = Number(stored); return stored && (RATES as readonly number[]).includes(r) ? r : 1; };
 // About 4 hours of reading. A whole book never sits in a phone's memory twice; the next part is queued when it ends.
 export const MAX_QUEUED_CHARS = 200_000;
 
