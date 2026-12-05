@@ -34,7 +34,15 @@ export type ReaderDocument = {
   bookmarks?: number[];
   lastPage?: number;
   openedAt?: number; // when it was last opened (the home screen and the library say "2 hours ago")
+  /** Set while the PDF's text is still being read (lib/pdf-text.ts): how many pages so far. `text` is '' until all are read. */
+  textPagesRead?: number;
 };
+
+// What search, read aloud and Ask Pip say while the text is still being read.
+export function readingNote(doc: ReaderDocument) {
+  if (doc.textPagesRead === undefined) return '';
+  return doc.textPagesRead ? `Reading the text: page ${doc.textPagesRead} of ${doc.pageCount}…` : 'Reading the text…';
+}
 import { extensions, fileProblem } from './search';
 import { imageExtensions, imageFileToPdf } from './image-pdf';
 export { extensions, matchingPage, matchingSnippets, textOfPage } from './search';
@@ -88,13 +96,9 @@ export async function parseDocument(file: File, password?: string): Promise<Read
       }
       throw error;
     }
-    let text = pages ? pages.pageTexts.map((t, i) => `Page ${i + 1}\n${t}\n\n`).join('') : '';
-    for (let pageNumber = 1; !pages && pageNumber <= pdf.numPages; pageNumber += 1) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      text += `Page ${pageNumber}\n${content.items.map((item) => ('str' in item ? item.str : '')).join(' ')}\n\n`;
-    }
-    return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1 };
+    // A PDF opens at once, so page 1 shows straight away; its text is read afterwards (lib/pdf-text.ts).
+    const text = pages ? pages.pageTexts.map((t, i) => `Page ${i + 1}\n${t}\n\n`).join('') : '';
+    return { id, instanceId: crypto.randomUUID(), name: file.name, kind: 'pdf', file, pdf, text, pageCount: pdf.numPages, favorite: false, folder: 'General', bookmarks: [], lastPage: 1, ...(pages ? {} : { textPagesRead: 0 }) };
   }
   // Markdown and every other text-based type are read as plain text; only DOCX/XLSX need a parser.
   const isOffice = extension === 'docx' || extension === 'xlsx';
