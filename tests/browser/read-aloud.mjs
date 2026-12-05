@@ -1,5 +1,6 @@
 // Real-browser check (Chromium via Playwright): Read aloud reads a 3-page PDF from the page you're on, sentence by
 // sentence, turns the pages as it goes, and says when it's finished; pause holds it; the bar fits a phone.
+// Play after Finished reads the page on screen; opening and closing Ask Pip never starts a second bar at sentence 1.
 // The browser's voice is replaced by a stand-in that "finishes" each sentence after 40 ms, so the test hears nothing
 // and runs the same on any machine. Run: npm run build && npx vite preview --port 4173 & node tests/browser/read-aloud.mjs
 import assert from 'node:assert/strict';
@@ -52,6 +53,12 @@ try {
     if (badge?.trim() !== 'P. 3') failures.push(`${name}: the page didn't follow the reading (${badge})`);
     const fit = await page.evaluate(() => ({ bar: document.querySelector('.read-aloud').getBoundingClientRect().right, w: innerWidth, sw: document.documentElement.scrollWidth }));
     if (fit.bar > fit.w || fit.sw > fit.w) failures.push(`${name}: the bar doesn't fit (${JSON.stringify(fit)})`);
+    // Play after Finished reads the page on screen (P. 3) again, not the whole book from page 1.
+    await page.evaluate(() => { window.__said.length = 0; });
+    await page.getByRole('button', { name: 'Read', exact: true }).click();
+    await page.locator('.read-aloud-now').filter({ hasText: 'Finished' }).waitFor({ timeout: 8000 });
+    const again = await page.evaluate(() => window.__said.slice());
+    if (JSON.stringify(again) !== JSON.stringify(PAGES[2])) failures.push(`${name}: play after Finished read ${JSON.stringify(again)}, not the page on screen`);
     await page.getByRole('button', { name: 'Stop reading and close' }).click();
     if (await page.locator('.read-aloud').count()) failures.push(`${name}: the bar stayed after close`);
     // Back on page 1, slower sentences: pause holds the reading, play goes on from the same sentence.
@@ -67,6 +74,16 @@ try {
     await page.getByRole('button', { name: 'Read', exact: true }).click();
     const after = await page.evaluate(() => window.__said.slice());
     if (held[0] !== PAGES[0][0] || after.at(-1) !== held.at(-1)) failures.push(`${name}: play didn't go on from the same sentence (${JSON.stringify({ held, after })})`);
+    // Opening and closing Ask Pip while listening leaves ONE bar, still reading on, never back at sentence 1.
+    await page.waitForTimeout(700);
+    const before = await page.evaluate(() => window.__said.length);
+    await page.getByRole('button', { name: 'Ask Pip' }).click();
+    await page.getByRole('button', { name: 'Close document AI' }).click();
+    await page.waitForTimeout(300);
+    const bars = await page.locator('.read-aloud').count();
+    if (bars !== 1) failures.push(`${name}: ${bars} read-aloud bars after Ask Pip opened and closed`);
+    const restarted = (await page.evaluate(() => window.__said.slice())).slice(before).includes(PAGES[0][0]);
+    if (restarted) failures.push(`${name}: closing Ask Pip started the reading again from the first sentence`);
     await context.close();
   }
 } finally {
