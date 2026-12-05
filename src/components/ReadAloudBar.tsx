@@ -65,7 +65,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
     const r = reader.current;
     if (!r) return;
     if (playing) { r.pause(); setPlaying(false); }
-    else if (finished) { setFinished(false); r.start(0, rateNow.current); setPlaying(true); }
+    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1 })); } // read again from the page on screen
     else { setProblem(''); r.resume(); setPlaying(true); }
   };
   const changeRate = (value: number) => {
