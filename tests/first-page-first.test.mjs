@@ -19,6 +19,9 @@ registerHooks({
     return next(specifier, context);
   },
 });
+// documents.ts now builds the pdf.js side-file addresses from the page's address (pdf-setup.ts, "Blank books"): Node has no
+// page, so the test gives it one. Only the address changes; every assertion below runs the real code.
+globalThis.document ??= { baseURI: 'http://localhost/' };
 const documents = await import('../src/lib/documents.ts');
 const { readText } = await import('../src/lib/pdf-text.ts').catch(() => ({}));
 
