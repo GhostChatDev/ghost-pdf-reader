@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
-import type { ReaderDocument } from '../lib/documents';
+import { readingNote, type ReaderDocument } from '../lib/documents';
 import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
 import './read-aloud.css';
 
@@ -71,7 +71,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
     const r = reader.current;
     if (!r) return;
     if (playing) { r.pause(); setPlaying(false); }
-    else if (finished) { setFinished(false); r.start(0, rateNow.current); setPlaying(true); }
+    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1 })); } // read again from the page on screen
     else { setProblem(''); r.resume(); setPlaying(true); }
   };
   const changeRate = (value: number) => {
@@ -91,7 +91,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
       </label>
     </div>
     <p className="read-aloud-now">
-      {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
+      {(!sentences.length && readingNote(document)) || problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
     </p>
     {/* before the close button, which stays the bar's last child (read-aloud.css, phones) */}
     {help && <Suspense fallback={null}><VoiceHelp lang={detectLanguage(document.text)} open={help === 'open'} onClose={() => setHelp('')} /></Suspense>}
