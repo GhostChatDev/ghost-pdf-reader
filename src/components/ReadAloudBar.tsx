@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
-import type { ReaderDocument } from '../lib/documents';
-import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
+import { readingNote, type ReaderDocument } from '../lib/documents';
+import { createReader, detectLanguage, nativeSpeech, pickVoice, RATES, savedRateFrom, sentencesFrom, type NativeEvent, type Reader } from '../lib/speech';
 import './read-aloud.css';
 
 const RATE_KEY = 'pipreader.readRate';
-const savedRate = () => { try { const r = Number(localStorage.getItem(RATE_KEY)); return (RATES as readonly number[]).includes(r) ? r : 1; } catch { return 1; } };
+const savedRate = () => { try { return savedRateFrom(localStorage.getItem(RATE_KEY)); } catch { return 1; } };
 type SpeechWindow = Window & { __pipSpeech?: (e: NativeEvent) => void };
+// How to turn on the device's voice: loaded only when there's no voice or speaking fails.
+const VoiceHelp = lazy(() => import('./VoiceHelp'));
 
 // The read-aloud bar: reads from the page you're on, shows the sentence it's reading, and turns the pages as it goes.
 // Turning the page yourself starts reading there. Closing the bar stops the voice.
@@ -20,6 +22,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
   const [finished, setFinished] = useState(false);
   const [rate, setRate] = useState(savedRate);
   const [problem, setProblem] = useState('');
+  const [help, setHelp] = useState<'' | 'watch' | 'open'>('');
   const reader = useRef<Reader | null>(null);
   const rateNow = useRef(rate);
   const shown = useRef(page); // the page this bar turned to last, so its own turns don't restart the reading
@@ -46,10 +49,13 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
           if (pdf && p && p !== shown.current && follow.current) { shown.current = p; onPage(p); }
         } else if (e.type === 'playing') setPlaying(e.value);
         else if (e.type === 'done') { setPlaying(false); setFinished(true); }
-        else { setPlaying(false); setProblem('Reading stopped. Press play to try again.'); }
+        else { setPlaying(false); setProblem('Reading stopped. Press play to try again.'); setHelp('open'); }
       },
     });
     reader.current = r;
+    // No voice for this language yet (Chrome fills the list late; an English-only device reads a Japanese book in
+    // silence): the help waits a moment, then offers the steps if there's still none.
+    if (!native && synth && !pickVoice(synth.getVoices(), lang)) setHelp((h) => h || 'watch');
     w.__pipSpeech = (e) => r.handle(e);
     r.start(0, rateNow.current);
     setPlaying(true);
@@ -65,7 +71,7 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
     const r = reader.current;
     if (!r) return;
     if (playing) { r.pause(); setPlaying(false); }
-    else if (finished) { setFinished(false); r.start(0, rateNow.current); setPlaying(true); }
+    else if (finished) { setFinished(false); setFrom((f) => ({ page: pdf ? page : 1, n: f.n + 1 })); } // read again from the page on screen
     else { setProblem(''); r.resume(); setPlaying(true); }
   };
   const changeRate = (value: number) => {
@@ -85,8 +91,10 @@ export default function ReadAloudBar({ document, page, onPage, onClose, followPa
       </label>
     </div>
     <p className="read-aloud-now">
-      {problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
+      {(!sentences.length && readingNote(document)) || problem || (finished ? 'Finished. Press play to read again.' : now ? <>{pdf && <span className="read-aloud-page">P. {now.page}</span>}{showSentence ? now.text : 'Reading aloud…'}</> : '')}
     </p>
+    {/* before the close button, which stays the bar's last child (read-aloud.css, phones) */}
+    {help && <Suspense fallback={null}><VoiceHelp lang={detectLanguage(document.text)} open={help === 'open'} onClose={() => setHelp('')} /></Suspense>}
     <button className="icon-button" onClick={onClose} aria-label="Stop reading and close"><X size={18} /></button>
   </section>;
 }
