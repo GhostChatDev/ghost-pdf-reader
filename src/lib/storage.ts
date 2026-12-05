@@ -62,7 +62,7 @@ export function saveDrawings<T = Stroke[]>(drawings: Record<string, T>): Record<
 
 
 // The classic tools, then PipReader's own brushes (lib/brushes.ts).
-export type DrawingTool = 'select' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note' | 'fountain' | 'calligraphy' | 'watercolor' | 'crayon' | 'airbrush' | 'monoline';
+export type DrawingTool = 'select' | 'pick' | 'pen' | 'pencil' | 'marker' | 'highlighter' | 'eraser' | 'note' | 'fountain' | 'calligraphy' | 'watercolor' | 'crayon' | 'airbrush' | 'monoline';
 export type PointerDevice = 'pen' | 'mouse' | 'touch';
 // tilt: 0 a pen held upright, 1 flat on the page; azimuth: the way it leans (radians); t: when (ms). Kept where the pen
 // reports them (tilt and azimuth: S Pen, Apple Pencil): the brushes shade and turn their nib with them.
@@ -264,7 +264,7 @@ export function handleDrawingPointerDown(
   ev: DrawingPointerEventInput,
   cfg: DrawingEngineConfig
 ): { prevented: boolean; captured: boolean } {
-  if (cfg.tool === 'select') return { prevented: false, captured: false };
+  if (cfg.tool === 'select' || cfg.tool === 'pick') return { prevented: false, captured: false }; // Pick: PickLayer's own
   const pType = normalizePointerType(ev.pointerType, ev.pressure);
   const now = ev.now ?? Date.now();
   if (pType === 'pen') {
