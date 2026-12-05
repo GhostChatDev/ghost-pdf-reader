@@ -25,7 +25,7 @@ test('empty and missing searches return nothing and page 1', () => {
 test('unsupported and oversized files are refused with clear messages', () => {
   assert.match(fileProblem('scan.tiff', 10), /isn’t supported/);
   assert.match(fileProblem('README', 10), /isn’t supported/);
-  assert.match(fileProblem('big.pdf', 26 * 1024 * 1024), /smaller than 25 MB/);
+  assert.match(fileProblem('big.pdf', 101 * 1024 * 1024, 8), /smaller than 100 MB/);
   assert.equal(fileProblem('Report.PDF', 1000), '');
   assert.equal(fileProblem('sheet.xlsx', 1000), '');
 });
