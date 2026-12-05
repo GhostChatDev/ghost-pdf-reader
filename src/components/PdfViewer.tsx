@@ -43,7 +43,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
   // The drawing in progress on this page's one canvas: a new page, zoom or turn cancels it and waits for it to stop
   // before drawing again (turning pages faster than they draw showed "Cannot use the same canvas...").
   const drawing = useRef<{ cancel: () => void; promise: Promise<unknown> } | null>(null);
-  const drawnZoom = useRef(0); // the zoom last drawn at: a new zoom waits until zooming settles, then draws once
+  const drawnZoom = useRef(0); // the zoom last drawn at: a zoom that arrives while a page is still drawing waits until zooming settles, then draws once (a single step, like Fit, draws at once)
 
   useEffect(() => {
     if (!document.pdf) return;
@@ -51,7 +51,7 @@ function PdfPage({ document, page, zoom, rotation, query, onText, selected, onSe
     setError('');
     // Sharp at every zoom: drawn with as many pixels as the screen shows (src/lib/render-scale.ts, loaded with the first page).
     void Promise.all([document.pdf.getPage(page), import('../lib/render-scale')]).then(async ([pdfPage, { drawPage }]) => {
-      if (drawnZoom.current && drawnZoom.current !== zoom) await new Promise((settled) => setTimeout(settled, 150));
+      if (drawnZoom.current && drawnZoom.current !== zoom && drawing.current) await new Promise((settled) => setTimeout(settled, 150));
       if (!alive) return;
       const before = drawing.current;
       if (before) { before.cancel(); await before.promise.catch(() => {}); }
